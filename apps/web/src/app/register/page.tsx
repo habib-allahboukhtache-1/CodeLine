@@ -2,10 +2,8 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { GlobalNav } from '../../components/ui/Navigation';
-import { Input } from '../../components/ui/Input';
-import { Button } from '../../components/ui/Button';
 import { useRouter } from 'next/navigation';
+import { GlobalNav, Footer, GlassBackdrop } from '../../components/ui/Navigation';
 import { supabase } from '../../lib/supabase';
 
 export default function RegisterPage() {
@@ -14,123 +12,132 @@ export default function RegisterPage() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const router = useRouter();
-
-  // Basic validation checks for the visual checkmarks
-  const isUsernameValid = username.length > 2;
-  const isEmailValid = email.includes('@') && email.includes('.');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    
+
     if (password !== confirmPassword) {
       setError('Passwords do not match');
       return;
     }
 
+    setSubmitting(true);
     try {
       const { data, error: signUpError } = await supabase.auth.signUp({
         email,
         password,
       });
-      
+
       if (signUpError) throw signUpError;
-      
+
       if (data.user) {
-        // Create the profile via our secure API route that bypasses RLS
         const res = await fetch('/api/profile', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ id: data.user.id, username }),
         });
-        
+
         if (!res.ok) {
-          const errorData = await res.json();
-          throw new Error(errorData.error || 'Failed to create user profile');
+          const body = await res.json();
+          throw new Error(body.error || 'Failed to create user profile');
         }
       }
-      
+
       router.push('/dashboard');
     } catch (err: any) {
       setError(err.message);
+    } finally {
+      setSubmitting(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex flex-col relative">
+    <div className="min-h-screen flex flex-col relative bg-[#f4f5fb] text-[#12142b]">
+      <GlassBackdrop />
       <GlobalNav />
-      
-      <main className="flex-grow max-w-4xl w-full mx-auto px-6 md:px-12 py-12 relative z-10 flex flex-col">
-        <h1 className="font-stamp text-4xl font-bold text-ink-black mb-12 uppercase tracking-tight">Register</h1>
-        
-        <form onSubmit={handleSubmit} className="w-full max-w-md space-y-8 flex flex-col items-start">
-          
-          <div className="w-full flex items-center gap-4">
-            <span className="w-36 font-sans text-lg font-medium text-ink-black">Username:</span>
-            <div className="flex-grow">
-              <Input 
+
+      <main className="relative z-10 flex-grow flex items-center justify-center px-4 py-12 animate-glass-up">
+        <div className="w-full max-w-[440px] glass-panel p-7 sm:p-8">
+          <h1 className="text-3xl font-bold tracking-tight">Create account</h1>
+          <p className="text-sm text-[#565d7d] mt-1 mb-6">Join CodeLine to track solves and contests.</p>
+
+          {error && (
+            <div className="mb-4 p-3 rounded-xl bg-[#f0686b]/12 border border-[#f0686b]/40 text-xs font-medium text-[#c94145]">
+              {error}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <label className="block text-sm font-semibold">
+              Username
+              <input
+                type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                isValid={isUsernameValid}
                 required
+                placeholder="code_wizard"
+                className="mt-1.5 w-full px-3.5 py-3 rounded-[13px] bg-white/85 border border-[#1e235a]/14 text-sm font-normal text-[#12142b] focus:outline-none focus:ring-2 focus:ring-[#4f9dff]"
               />
-            </div>
-          </div>
-          
-          <div className="w-full flex items-center gap-4">
-            <span className="w-36 font-sans text-lg font-medium text-ink-black">Email Address:</span>
-            <div className="flex-grow">
-              <Input 
+            </label>
+
+            <label className="block text-sm font-semibold">
+              Email
+              <input
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                isValid={isEmailValid}
                 required
+                placeholder="you@example.com"
+                className="mt-1.5 w-full px-3.5 py-3 rounded-[13px] bg-white/85 border border-[#1e235a]/14 text-sm font-normal text-[#12142b] focus:outline-none focus:ring-2 focus:ring-[#4f9dff]"
               />
-            </div>
-          </div>
-          
-          <div className="w-full flex items-center gap-4">
-            <span className="w-36 font-sans text-lg font-medium text-ink-black">Password:</span>
-            <div className="flex-grow">
-              <Input 
+            </label>
+
+            <label className="block text-sm font-semibold">
+              Password
+              <input
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
+                placeholder="••••••••"
+                className="mt-1.5 w-full px-3.5 py-3 rounded-[13px] bg-white/85 border border-[#1e235a]/14 text-sm font-normal text-[#12142b] focus:outline-none focus:ring-2 focus:ring-[#4f9dff]"
               />
-            </div>
-          </div>
-          
-          <div className="w-full flex items-center gap-4 mb-4">
-            <span className="w-36 font-sans text-lg font-medium text-ink-black">Confirm Password:</span>
-            <div className="flex-grow">
-              <Input 
+            </label>
+
+            <label className="block text-sm font-semibold">
+              Confirm password
+              <input
                 type="password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                error={error}
                 required
+                placeholder="••••••••"
+                className="mt-1.5 w-full px-3.5 py-3 rounded-[13px] bg-white/85 border border-[#1e235a]/14 text-sm font-normal text-[#12142b] focus:outline-none focus:ring-2 focus:ring-[#4f9dff]"
               />
-            </div>
-          </div>
-          
-          <div className="mt-8 flex flex-col gap-6 w-full items-start">
-            <Button type="submit" variant="primary">Register</Button>
-            
-            <div className="font-sans text-lg text-ink-black">
-              Already have an account? <Link href="/login" className="hover:underline underline-offset-4 decoration-2">Sign In</Link>
-            </div>
-          </div>
+            </label>
 
-        </form>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full py-3 rounded-[14px] bg-[#12142b] text-[#f4f5fb] text-sm font-semibold hover:opacity-90 transition-opacity disabled:opacity-50 cursor-pointer"
+            >
+              {submitting ? 'Creating account...' : 'Register'}
+            </button>
+          </form>
+
+          <p className="mt-5 text-sm text-[#565d7d] text-center">
+            Have an account?{' '}
+            <Link href="/login" className="font-semibold text-[#12142b] hover:text-[#4f9dff]">
+              Sign in
+            </Link>
+          </p>
+        </div>
       </main>
 
-      {/* Decorative torn paper/ink elements could go here */}
-      <div className="fixed bottom-4 right-8 opacity-40 pointer-events-none -z-10 text-6xl">
-        🖋️
-      </div>
+      <Footer />
     </div>
   );
 }
