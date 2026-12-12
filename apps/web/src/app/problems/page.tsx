@@ -2,28 +2,33 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
-import { GlobalNav, Footer } from '../../components/ui/Navigation';
+import { useRouter } from 'next/navigation';
+import { GlobalNav, Footer, GlassBackdrop } from '../../components/ui/Navigation';
 import { DifficultyTag } from '../../components/ui/DifficultyTag';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
 
 const PAGE_SIZE = 10;
-const DIFFICULTY_OPTIONS = ['ALL', 'EASY', 'MEDIUM', 'HARD'] as const;
-const STATUS_OPTIONS = ['ALL', 'SOLVED', 'UNSOLVED'] as const;
+const DIFFICULTY_OPTIONS = ['All', 'Easy', 'Medium', 'Hard'] as const;
+const STATUS_OPTIONS = ['All', 'Solved', 'Unsolved'] as const;
 
 export default function ProblemSetPage() {
   const { user } = useAuth();
+  const router = useRouter();
   const [problems, setProblems] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-  const [difficultyFilter, setDifficultyFilter] = useState<typeof DIFFICULTY_OPTIONS[number]>('ALL');
-  const [statusFilter, setStatusFilter] = useState<typeof STATUS_OPTIONS[number]>('ALL');
-  const [tagFilter, setTagFilter] = useState<string>('ALL');
+  const [difficultyFilter, setDifficultyFilter] = useState<typeof DIFFICULTY_OPTIONS[number]>('All');
+  const [statusFilter, setStatusFilter] = useState<typeof STATUS_OPTIONS[number]>('All');
+  const [tagFilter, setTagFilter] = useState<string>('All');
   const [currentPage, setCurrentPage] = useState(1);
 
   useEffect(() => {
     async function loadProblems() {
-      const { data: probData } = await supabase.from('problems').select('*').order('id', { ascending: true });
-      const { data: allSubs } = await supabase.from('submissions').select('problem_id, status, user_id');
+      const [{ data: probData }, { data: allSubs }] = await Promise.all([
+        supabase.from('problems').select('*').order('id', { ascending: true }),
+        supabase.from('submissions').select('problem_id, status, user_id'),
+      ]);
 
       const statsByProblem = new Map<string, { total: number; accepted: number }>();
       const solvedIds = new Set<string>();
@@ -43,18 +48,26 @@ export default function ProblemSetPage() {
       }
 
       if (probData) {
-        setProblems(probData.map(p => {
-          const stats = statsByProblem.get(p.id);
-          const accpt = stats && stats.total > 0
-            ? `${Math.round((stats.accepted / stats.total) * 100)}%`
-            : 'N/A';
-          return {
-            ...p,
-            solved: solvedIds.has(p.id),
-            accpt,
-          };
-        }));
+        setProblems(
+          probData.map((p) => {
+            const stats = statsByProblem.get(p.id);
+            const accpt =
+              stats && stats.total > 0
+                ? `${Math.round((stats.accepted / stats.total) * 100)}%`
+                : '—';
+            const upper = (p.difficulty || 'EASY').toUpperCase();
+            const diffLabel: 'Easy' | 'Medium' | 'Hard' =
+              upper === 'HARD' ? 'Hard' : upper === 'MEDIUM' ? 'Medium' : 'Easy';
+            return {
+              ...p,
+              diffLabel,
+              solved: solvedIds.has(p.id),
+              accpt,
+            };
+          })
+        );
       }
+      setLoading(false);
     }
     loadProblems();
   }, [user]);
@@ -66,18 +79,16 @@ export default function ProblemSetPage() {
         for (const t of p.tags) tags.add(t);
       }
     }
-    return ['ALL', ...Array.from(tags).sort()];
+    return ['All', ...Array.from(tags).sort()];
   }, [problems]);
 
   const filteredProblems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return problems.filter((p) => {
-      if (difficultyFilter !== 'ALL' && p.difficulty?.toUpperCase() !== difficultyFilter) {
-        return false;
-      }
-      if (statusFilter === 'SOLVED' && !p.solved) return false;
-      if (statusFilter === 'UNSOLVED' && p.solved) return false;
-      if (tagFilter !== 'ALL' && !(Array.isArray(p.tags) && p.tags.includes(tagFilter))) {
+      if (difficultyFilter !== 'All' && p.diffLabel !== difficultyFilter) return false;
+      if (statusFilter === 'Solved' && !p.solved) return false;
+      if (statusFilter === 'Unsolved' && p.solved) return false;
+      if (tagFilter !== 'All' && !(Array.isArray(p.tags) && p.tags.includes(tagFilter))) {
         return false;
       }
       if (q) {
@@ -93,137 +104,161 @@ export default function ProblemSetPage() {
   const safePage = Math.min(currentPage, totalPages);
   const paginatedProblems = filteredProblems.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
-  const cycleDifficulty = () => {
-    const next = DIFFICULTY_OPTIONS[(DIFFICULTY_OPTIONS.indexOf(difficultyFilter) + 1) % DIFFICULTY_OPTIONS.length];
-    setDifficultyFilter(next);
-    setCurrentPage(1);
-  };
-
-  const cycleStatus = () => {
-    const next = STATUS_OPTIONS[(STATUS_OPTIONS.indexOf(statusFilter) + 1) % STATUS_OPTIONS.length];
-    setStatusFilter(next);
-    setCurrentPage(1);
-  };
-
-  const cycleTag = () => {
-    const next = availableTags[(availableTags.indexOf(tagFilter) + 1) % availableTags.length] || 'ALL';
-    setTagFilter(next);
-    setCurrentPage(1);
-  };
-
-  const resetFilters = () => {
-    setSearchQuery('');
-    setDifficultyFilter('ALL');
-    setStatusFilter('ALL');
-    setTagFilter('ALL');
-    setCurrentPage(1);
-  };
-
   return (
-    <div className="min-h-screen flex flex-col relative bg-[#f4f5f0]">
+    <div className="min-h-screen flex flex-col relative bg-[#f4f5fb] text-[#12142b]">
+      <GlassBackdrop />
       <GlobalNav />
-      
-      <main className="flex-grow w-full max-w-5xl mx-auto px-6 py-12 relative z-10 flex flex-col">
-        
-        {/* Blueprint outer frame */}
-        <div className="w-full border border-ink-black shadow-[4px_4px_0px_0px_rgba(26,26,26,0.1)] relative bg-transparent overflow-hidden">
-          
-          {/* Blueprint decorative lines */}
-          <div className="absolute top-12 left-0 right-0 h-[1px] bg-ink-black/20" />
-          <div className="absolute top-0 bottom-0 left-12 w-[1px] bg-ink-black/20" />
-          <div className="absolute -top-12 -right-12 w-64 h-64 border-[1px] border-ink-black/20 rounded-full pointer-events-none" />
-          <div className="absolute -bottom-12 -left-12 w-48 h-48 border-[1px] border-ink-black/20 rounded-full pointer-events-none" />
 
-          {/* Header */}
-          <div className="p-4 border-b border-ink-black relative z-10 bg-[#f4f5f0]">
-            <h1 className="font-mono text-lg font-bold tracking-widest text-ink-black uppercase">
-              CODEARENA: PROBLEM SET
-            </h1>
+      <main className="relative z-10 flex-grow w-full max-w-[1140px] mx-auto px-4 py-9 animate-glass-up">
+        <div className="mb-6">
+          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-[#12142b]">
+            Problem set
+          </h1>
+          <p className="text-[#565d7d] mt-1">
+            Pick a problem and get judged in real time.
+          </p>
+        </div>
+
+        {/* Glass Filters */}
+        <div className="glass-panel p-5 mb-5 space-y-4">
+          <div className="flex flex-col sm:flex-row gap-3">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setCurrentPage(1);
+              }}
+              placeholder="Search problems or topics..."
+              aria-label="Search problems"
+              className="flex-1 px-4 py-2.5 rounded-[13px] bg-white/85 border border-[#1e235a]/14 text-[#12142b] placeholder:text-[#565d7d]/70 focus:outline-none focus:ring-2 focus:ring-[#4f9dff]"
+            />
+            {availableTags.length > 1 && (
+              <select
+                value={tagFilter}
+                onChange={(e) => {
+                  setTagFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
+                aria-label="Filter by topic"
+                className="px-4 py-2.5 rounded-[13px] bg-white/85 border border-[#1e235a]/14 text-sm font-medium text-[#12142b] focus:outline-none focus:ring-2 focus:ring-[#4f9dff]"
+              >
+                {availableTags.map((t) => (
+                  <option key={t} value={t}>
+                    {t === 'All' ? 'All topics' : t}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
-          
-          <div className="p-6 relative z-10 bg-[#f4f5f0]">
-            {/* Search and Filters */}
-            <div className="flex flex-col md:flex-row justify-between items-end mb-8 gap-8">
-              
-              <div className="w-full md:w-1/2 relative">
-                <svg className="w-5 h-5 absolute left-0 bottom-2 text-ink-black" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-                <input 
-                  type="text" 
-                  value={searchQuery}
-                  onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
-                  placeholder="SEARCH PROBLEMS..." 
-                  className="w-full pl-8 pb-2 bg-transparent border-b border-ink-black outline-none font-mono text-sm placeholder:text-ink-black/50"
-                />
-              </div>
 
-              <div className="flex flex-wrap gap-6 font-mono text-sm tracking-wider">
-                <button
-                  type="button"
-                  onClick={cycleDifficulty}
-                  className={`hover:underline underline-offset-4 decoration-2 ${difficultyFilter !== 'ALL' ? 'underline font-bold' : ''}`}
-                >
-                  DIFFICULTY{difficultyFilter !== 'ALL' ? `: ${difficultyFilter}` : ''}
-                </button>
-                <button
-                  type="button"
-                  onClick={cycleTag}
-                  className={`hover:underline underline-offset-4 decoration-2 ${tagFilter !== 'ALL' ? 'underline font-bold' : ''}`}
-                >
-                  TAGS{tagFilter !== 'ALL' ? `: ${tagFilter}` : ''}
-                </button>
-                <button
-                  type="button"
-                  onClick={cycleStatus}
-                  className={`hover:underline underline-offset-4 decoration-2 ${statusFilter !== 'ALL' ? 'underline font-bold' : ''}`}
-                >
-                  STATUS{statusFilter !== 'ALL' ? `: ${statusFilter}` : ''}
-                </button>
-                <button
-                  type="button"
-                  onClick={resetFilters}
-                  className="underline underline-offset-4 decoration-2"
-                >
-                  LIST
-                </button>
-              </div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-2">
+              {DIFFICULTY_OPTIONS.map((d) => {
+                const active = difficultyFilter === d;
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => {
+                      setDifficultyFilter(d);
+                      setCurrentPage(1);
+                    }}
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#12142b] text-white border-[#12142b]'
+                        : 'bg-white/75 text-[#12142b] border-[#1e235a]/12 hover:border-[#4f9dff]'
+                    }`}
+                  >
+                    {d}
+                  </button>
+                );
+              })}
             </div>
 
-            {/* Table */}
-            <div className="border border-ink-black mb-8 overflow-x-auto">
-              <table className="w-full text-left font-mono text-sm whitespace-nowrap">
+            {user && (
+              <div className="flex flex-wrap gap-2">
+                {STATUS_OPTIONS.map((st) => {
+                  const active = statusFilter === st;
+                  return (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => {
+                        setStatusFilter(st);
+                        setCurrentPage(1);
+                      }}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#4f9dff] text-white border-[#4f9dff]'
+                          : 'bg-white/75 text-[#565d7d] border-[#1e235a]/12 hover:text-[#12142b]'
+                      }`}
+                    >
+                      {st}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Nearly Solid High-Contrast Table */}
+        <div className="glass-solid overflow-hidden">
+          {loading ? (
+            <div className="p-12 text-center text-sm text-[#565d7d]">Loading problems...</div>
+          ) : paginatedProblems.length === 0 ? (
+            <div className="p-12 text-center space-y-3">
+              <h3 className="text-lg font-semibold text-[#12142b]">No matching problems</h3>
+              <p className="text-sm text-[#565d7d]">Try clearing your search or filters.</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  setDifficultyFilter('All');
+                  setStatusFilter('All');
+                  setTagFilter('All');
+                  setCurrentPage(1);
+                }}
+                className="px-4 py-2 rounded-xl bg-[#12142b] text-white text-sm font-semibold cursor-pointer"
+              >
+                Reset filters
+              </button>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-ink-black text-ink-black">
-                    <th className="py-3 px-4 border-r border-ink-black font-normal tracking-wider w-32">DIFF</th>
-                    <th className="py-3 px-4 border-r border-ink-black font-normal tracking-wider">TITLE</th>
-                    <th className="py-3 px-4 border-r border-ink-black font-normal tracking-wider">TAGS</th>
-                    <th className="py-3 px-4 border-r border-ink-black font-normal tracking-wider text-right w-24">ACCPT %</th>
-                    <th className="py-3 px-4 font-normal tracking-wider text-center w-24">SOLVED</th>
+                  <tr className="border-b border-[#1e235a]/12 text-xs font-semibold uppercase tracking-wider text-[#565d7d]">
+                    <th className="py-3.5 px-5">Problem</th>
+                    <th className="py-3.5 px-5 hidden sm:table-cell">Topic</th>
+                    <th className="py-3.5 px-5">Difficulty</th>
+                    <th className="py-3.5 px-5 text-right hidden sm:table-cell">Acceptance</th>
+                    <th className="py-3.5 px-5 text-center">Status</th>
                   </tr>
                 </thead>
-                <tbody>
-                  {paginatedProblems.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="py-6 px-4 text-center text-ink-black/60">
-                        No problems match your filters.
-                      </td>
-                    </tr>
-                  ) : paginatedProblems.map((prob, idx) => (
-                    <tr key={prob.id} className={idx !== paginatedProblems.length - 1 ? "border-b border-ink-black" : ""}>
-                      <td className="py-3 px-4 border-r border-ink-black">
-                        <DifficultyTag difficulty={prob.difficulty.charAt(0).toUpperCase() + prob.difficulty.slice(1).toLowerCase()} />
-                      </td>
-                      <td className="py-3 px-4 border-r border-ink-black">
-                        <Link href={`/problems/${prob.id}`} className="hover:underline decoration-1 underline-offset-2">
+                <tbody className="divide-y divide-[#1e235a]/10 text-sm">
+                  {paginatedProblems.map((prob) => (
+                    <tr
+                      key={prob.id}
+                      onClick={() => router.push(`/problems/${prob.id}`)}
+                      className="hover:bg-[#4f9dff]/8 transition-colors cursor-pointer"
+                    >
+                      <td className="py-4 px-5 font-semibold text-[#12142b]">
+                        <Link href={`/problems/${prob.id}`} onClick={(e) => e.stopPropagation()} className="hover:text-[#4f9dff]">
                           {prob.title}
                         </Link>
                       </td>
-                      <td className="py-3 px-4 border-r border-ink-black text-ink-black/80 font-sans text-xs">
-                        {prob.tags?.join(' ') || ''}
+                      <td className="py-4 px-5 text-[#565d7d] hidden sm:table-cell">
+                        {prob.tags?.slice(0, 2).join(', ') || 'General'}
                       </td>
-                      <td className="py-3 px-4 border-r border-ink-black text-right">
+                      <td className="py-4 px-5">
+                        <DifficultyTag difficulty={prob.diffLabel} />
+                      </td>
+                      <td className="py-4 px-5 text-right font-mono text-xs text-[#565d7d] hidden sm:table-cell">
                         {prob.accpt}
                       </td>
-                      <td className="py-3 px-4 text-center text-xl font-bold">
+                      <td className="py-4 px-5 text-center font-bold text-[#2fbf82]">
                         {prob.solved ? '✓' : ''}
                       </td>
                     </tr>
@@ -231,41 +266,33 @@ export default function ProblemSetPage() {
                 </tbody>
               </table>
             </div>
-
-            {/* Pagination */}
-            <div className="text-center font-mono text-sm tracking-widest flex items-center justify-center gap-3">
-              <button
-                type="button"
-                disabled={safePage <= 1}
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                className="disabled:opacity-30 hover:underline"
-              >
-                PREV
-              </button>
-              <span>|</span>
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
-                <button
-                  key={pageNum}
-                  type="button"
-                  onClick={() => setCurrentPage(pageNum)}
-                  className={pageNum === safePage ? 'font-bold underline underline-offset-4' : 'opacity-60 hover:opacity-100'}
-                >
-                  {pageNum}
-                </button>
-              ))}
-              <span>|</span>
-              <button
-                type="button"
-                disabled={safePage >= totalPages}
-                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                className="disabled:opacity-30 hover:underline"
-              >
-                NEXT
-              </button>
-            </div>
-          </div>
+          )}
         </div>
 
+        {/* Pagination */}
+        {totalPages > 1 && (
+          <div className="mt-5 flex items-center justify-center gap-2 text-sm">
+            <button
+              type="button"
+              disabled={safePage <= 1}
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              className="px-3 py-1.5 rounded-xl bg-white/80 border border-[#1e235a]/12 disabled:opacity-40 cursor-pointer"
+            >
+              Prev
+            </button>
+            <span className="px-3 text-xs font-mono text-[#565d7d]">
+              {safePage} / {totalPages}
+            </span>
+            <button
+              type="button"
+              disabled={safePage >= totalPages}
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              className="px-3 py-1.5 rounded-xl bg-white/80 border border-[#1e235a]/12 disabled:opacity-40 cursor-pointer"
+            >
+              Next
+            </button>
+          </div>
+        )}
       </main>
 
       <Footer />

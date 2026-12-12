@@ -1,22 +1,26 @@
 "use client";
 
 import React, { useEffect, useState } from 'react';
-import { GlobalNav, Footer } from '../../components/ui/Navigation';
+import Link from 'next/link';
+import { GlobalNav, Footer, GlassBackdrop } from '../../components/ui/Navigation';
 import { supabase } from '../../lib/supabase';
 
 export default function LeaderboardPage() {
   const [rankings, setRankings] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     async function loadRankings() {
-      const { data: profiles } = await supabase.from('profiles').select('id, username');
-      const { data: submissions } = await supabase.from('submissions').select('user_id, status, problem_id');
+      const [{ data: profiles }, { data: submissions }] = await Promise.all([
+        supabase.from('profiles').select('id, username'),
+        supabase.from('submissions').select('user_id, status, problem_id'),
+      ]);
 
       if (profiles && submissions) {
         const statsMap = new Map<string, { total: number; accepted: number; solvedSet: Set<string> }>();
-        profiles.forEach(p => statsMap.set(p.id, { total: 0, accepted: 0, solvedSet: new Set() }));
+        profiles.forEach((p) => statsMap.set(p.id, { total: 0, accepted: 0, solvedSet: new Set() }));
 
-        submissions.forEach(sub => {
+        submissions.forEach((sub) => {
           const uStats = statsMap.get(sub.user_id);
           if (uStats) {
             uStats.total++;
@@ -27,95 +31,100 @@ export default function LeaderboardPage() {
           }
         });
 
-        let newRankings = profiles.map(p => {
-          const st = statsMap.get(p.id)!;
-          const solved = st.solvedSet.size;
-          const accpt = st.total > 0 ? ((st.accepted / st.total) * 100).toFixed(1) + '%' : '0.0%';
-          return {
-            id: p.id,
-            username: p.username,
-            solved,
-            accpt
-          };
-        });
+        const newRankings = profiles
+          .map((p) => {
+            const st = statsMap.get(p.id)!;
+            const solved = st.solvedSet.size;
+            const accpt = st.total > 0 ? ((st.accepted / st.total) * 100).toFixed(1) + '%' : '0.0%';
+            return {
+              id: p.id,
+              username: p.username,
+              solved,
+              accpt,
+            };
+          })
+          .sort((a, b) => b.solved - a.solved)
+          .map((r, i) => ({ ...r, rank: i + 1 }));
 
-        newRankings.sort((a, b) => b.solved - a.solved);
-        
-        setRankings(newRankings.map((r, i) => ({ ...r, rank: i + 1 })));
+        setRankings(newRankings);
       }
+      setLoading(false);
     }
     loadRankings();
   }, []);
 
-  const getRankColor = (rank: number) => {
-    switch (rank) {
-      case 1: return 'bg-[#1d4ed8]'; // Blue
-      case 2: return 'bg-[#15803d]'; // Green
-      case 3: return 'bg-[#831843]'; // Maroon
-      default: return 'bg-transparent';
-    }
-  };
-
   return (
-    <div className="min-h-screen flex flex-col relative bg-[#e2e8e4] bg-graph-paper overflow-hidden">
-      
-      {/* Ink Splatter Effects (Pure CSS) */}
-      <div className="absolute top-12 right-12 w-16 h-16 bg-ink-black rounded-full mix-blend-multiply opacity-80 blur-[2px]"></div>
-      <div className="absolute top-8 right-24 w-8 h-8 bg-ink-black rounded-full mix-blend-multiply opacity-60 blur-[1px]"></div>
-      <div className="absolute top-24 right-8 w-12 h-12 bg-ink-black rounded-full mix-blend-multiply opacity-90 blur-[3px]"></div>
-      <div className="absolute top-16 right-32 w-4 h-4 bg-ink-black rounded-full mix-blend-multiply opacity-70"></div>
-      
-      <div className="absolute bottom-24 right-48 w-12 h-12 bg-ink-black rounded-full mix-blend-multiply opacity-40 blur-[2px]"></div>
-      <div className="absolute bottom-16 right-56 w-6 h-6 bg-ink-black rounded-full mix-blend-multiply opacity-50 blur-[1px]"></div>
-
+    <div className="min-h-screen flex flex-col relative bg-[#f4f5fb] text-[#12142b]">
+      <GlassBackdrop />
       <GlobalNav />
-      
-      <main className="flex-grow w-full max-w-4xl mx-auto px-6 py-12 relative z-10 flex flex-col">
-        
-        {/* Main Paper Container */}
-        <div className="w-full bg-[#f4f5f0]/80 backdrop-blur-sm shadow-xl p-8 md:p-12 rotate-[-1deg]">
-          
-          <h1 className="font-stamp text-4xl md:text-5xl font-bold tracking-tight text-[#1a232c] mb-6">
-            GLOBAL RANKINGS
-          </h1>
 
-          {/* Tabs */}
-          <div className="flex gap-6 border-b-2 border-ink-black/20 mb-8 font-sans font-medium uppercase tracking-wider text-sm">
-            <button className="text-stamp-red pb-2 border-b-2 border-stamp-red -mb-[2px]">Global</button>
-            <button className="text-ink-black/70 hover:text-ink-black pb-2 transition-colors">Monthly</button>
-            <button className="text-ink-black/70 hover:text-ink-black pb-2 transition-colors">Problem-Specific</button>
-          </div>
+      <main className="relative z-10 flex-grow w-full max-w-[1140px] mx-auto px-4 py-9 animate-glass-up">
+        <div className="mb-6">
+          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">Leaderboard</h1>
+          <p className="text-[#565d7d] mt-1">Ranked by unique problems solved.</p>
+        </div>
 
-          {/* Rankings Table */}
-          <div className="w-full overflow-x-auto">
-            <table className="w-full text-left font-sans text-lg">
-              <thead>
-                <tr className="border-b-2 border-ink-black uppercase text-sm tracking-widest text-ink-black/80">
-                  <th className="py-3 px-4 font-normal text-center w-24">Rank</th>
-                  <th className="py-3 px-4 font-normal">Username</th>
-                  <th className="py-3 px-4 font-normal text-center">Solved</th>
-                  <th className="py-3 px-4 font-normal text-center">Acceptance Rate</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rankings.map((user) => (
-                  <tr key={user.rank} className="border-b border-ink-black/30 hover:bg-black/5 transition-colors">
-                    <td className="py-4 px-4 text-center relative flex items-center justify-center gap-3 font-mono text-xl">
-                      {user.rank <= 3 && (
-                        <div className={`w-4 h-4 rounded-full ${getRankColor(user.rank)}`}></div>
-                      )}
-                      {user.rank > 3 && <div className="w-4 h-4"></div> /* Spacer */}
-                      {user.rank}
-                    </td>
-                    <td className="py-4 px-4 font-mono">{user.username}</td>
-                    <td className="py-4 px-4 text-center font-mono">{user.solved}</td>
-                    <td className="py-4 px-4 text-center font-mono">{user.accpt}</td>
+        <div className="glass-solid overflow-hidden">
+          {loading ? (
+            <div className="p-12 text-center text-sm text-[#565d7d]">Loading rankings...</div>
+          ) : rankings.length === 0 ? (
+            <div className="p-12 text-center space-y-3">
+              <h3 className="text-lg font-semibold">No solvers yet</h3>
+              <p className="text-sm text-[#565d7d]">Solve a problem to claim #1 on the board.</p>
+              <Link
+                href="/problems"
+                className="inline-block px-5 py-2.5 rounded-[14px] bg-[#12142b] text-white text-sm font-semibold"
+              >
+                Start solving
+              </Link>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-[#1e235a]/12 text-xs font-semibold uppercase tracking-wider text-[#565d7d]">
+                    <th className="py-3.5 px-5 w-24">Rank</th>
+                    <th className="py-3.5 px-5">User</th>
+                    <th className="py-3.5 px-5 text-right">Solved</th>
+                    <th className="py-3.5 px-5 text-right hidden sm:table-cell">Acceptance</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
+                </thead>
+                <tbody className="divide-y divide-[#1e235a]/10 text-sm">
+                  {rankings.map((user) => (
+                    <tr key={user.id} className="hover:bg-[#4f9dff]/8 transition-colors">
+                      <td className="py-4 px-5 font-mono font-bold">
+                        <span
+                          className="inline-flex items-center justify-center w-7 h-7 rounded-full text-xs"
+                          style={{
+                            backgroundColor:
+                              user.rank === 1
+                                ? '#4f9dff'
+                                : user.rank === 2
+                                ? '#ff7a4d'
+                                : user.rank === 3
+                                ? '#2fbf82'
+                                : 'transparent',
+                            color: user.rank <= 3 ? '#ffffff' : '#12142b',
+                          }}
+                        >
+                          {user.rank}
+                        </span>
+                      </td>
+                      <td className="py-4 px-5 font-semibold text-[#12142b]">
+                        <Link href={`/users/${user.username}`} className="hover:text-[#4f9dff]">
+                          {user.username}
+                        </Link>
+                      </td>
+                      <td className="py-4 px-5 text-right font-mono font-semibold">{user.solved}</td>
+                      <td className="py-4 px-5 text-right font-mono text-[#565d7d] hidden sm:table-cell">
+                        {user.accpt}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       </main>
 

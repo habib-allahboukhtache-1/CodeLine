@@ -1,41 +1,47 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
-import { GlobalNav } from '../../components/ui/Navigation';
-import { VerdictStamp } from '../../components/ui/VerdictStamp';
-import { HandDrawnHighlight } from '../../components/ui/HandDrawnHighlight';
+import Link from 'next/link';
+import { GlobalNav, Footer, GlassBackdrop } from '../../components/ui/Navigation';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
-import Link from 'next/link';
 
 const VERDICT_FILTERS = ['All', 'Accepted', 'Wrong Answer', 'TLE', 'Runtime Error', 'Pending'];
-const LANG_FILTERS = ['All', 'Python 3', 'Java', 'C++', 'Go'];
+const LANG_FILTERS = ['All', 'Python 3', 'C++', 'Java', 'JavaScript'];
+
+function verdictBadgeClass(status: string): string {
+  if (status === 'ACCEPTED') return 'text-[#1c8f60] border-[#2fbf82]/50 bg-[#2fbf82]/10';
+  if (status === 'QUEUED' || status === 'RUNNING') return 'text-[#a36f09] border-[#d89b1d]/50 bg-[#d89b1d]/10';
+  return 'text-[#c94145] border-[#f0686b]/50 bg-[#f0686b]/10';
+}
 
 export default function MySubmissionsPage() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [activeVerdict, setActiveVerdict] = useState('All');
   const [activeLang, setActiveLang] = useState('All');
   const [submissions, setSubmissions] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!user) return;
+    if (authLoading) return;
+    if (!user) {
+      setLoading(false);
+      return;
+    }
+
     async function fetchSubmissions() {
-      let query = supabase.from('submissions').select(`
-        id,
-        created_at,
-        language,
-        status,
-        runtime_ms,
-        memory_kb,
-        problems ( title )
-      `).eq('user_id', user!.id).order('created_at', { ascending: false });
+      let query = supabase
+        .from('submissions')
+        .select('id, created_at, language, status, runtime_ms, memory_kb, problems ( title )')
+        .eq('user_id', user!.id)
+        .order('created_at', { ascending: false });
 
       if (activeVerdict !== 'All') {
-        const verdictMap: any = {
-          'Accepted': 'ACCEPTED',
+        const verdictMap: Record<string, string> = {
+          Accepted: 'ACCEPTED',
           'Wrong Answer': 'WRONG_ANSWER',
-          'TLE': 'TIME_LIMIT_EXCEEDED',
-          'Runtime Error': 'RUNTIME_ERROR'
+          TLE: 'TIME_LIMIT_EXCEEDED',
+          'Runtime Error': 'RUNTIME_ERROR',
         };
         if (activeVerdict === 'Pending') {
           query = query.in('status', ['QUEUED', 'RUNNING']);
@@ -45,111 +51,153 @@ export default function MySubmissionsPage() {
       }
 
       if (activeLang !== 'All') {
-        const langMap: any = {
+        const langMap: Record<string, string> = {
           'Python 3': 'python',
-          'Java': 'java',
+          Java: 'java',
           'C++': 'cpp',
-          'Go': 'go'
+          JavaScript: 'javascript',
         };
         if (langMap[activeLang]) query = query.eq('language', langMap[activeLang]);
       }
 
       const { data } = await query;
       if (data) setSubmissions(data);
+      setLoading(false);
     }
+
     fetchSubmissions();
-  }, [user, activeVerdict, activeLang]);
+  }, [user, authLoading, activeVerdict, activeLang]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-graph-paper">
+    <div className="min-h-screen flex flex-col relative bg-[#f4f5fb] text-[#12142b]">
+      <GlassBackdrop />
       <GlobalNav />
-      
-      <main className="flex-grow w-full max-w-6xl mx-auto p-4 md:p-8">
-        
-        <h1 className="font-stamp text-4xl md:text-5xl font-bold uppercase text-ink-black mb-8 tracking-tight">
-          MY SUBMISSIONS
-        </h1>
 
-        {/* The Filter Bar */}
-        <div className="border border-ink-black bg-paper mb-8 overflow-x-auto">
-          <div className="flex flex-col md:flex-row divide-y md:divide-y-0 md:divide-x divide-ink-black min-w-max">
-            
-            <div className="flex items-center p-3 gap-3 font-sans text-sm font-medium">
-              <span className="uppercase tracking-wider">Filter By:</span>
-              <span className="uppercase tracking-wider ml-2">Verdict:</span>
-              <div className="flex gap-4 ml-1">
-                {VERDICT_FILTERS.map(v => (
-                  <button key={v} onClick={() => setActiveVerdict(v)} className="hover:text-stamp-red transition-colors">
-                    <HandDrawnHighlight active={activeVerdict === v} type="circle">
-                      {v}
-                    </HandDrawnHighlight>
-                  </button>
-                ))}
-              </div>
-            </div>
+      <main className="relative z-10 flex-grow w-full max-w-[1140px] mx-auto px-4 py-9 animate-glass-up">
+        <div className="mb-6">
+          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">Submissions</h1>
+          <p className="text-[#565d7d] mt-1">Every attempt, with its verdict and runtime.</p>
+        </div>
 
-            <div className="flex items-center p-3 gap-3 font-sans text-sm font-medium">
-              <span className="uppercase tracking-wider">Language:</span>
-              <div className="flex gap-4 ml-1">
-                {LANG_FILTERS.map(l => (
-                  <button key={l} onClick={() => setActiveLang(l)} className="hover:text-stamp-red transition-colors">
-                    <HandDrawnHighlight active={activeLang === l} type="box">
-                      {l}
-                    </HandDrawnHighlight>
-                  </button>
-                ))}
-              </div>
-            </div>
+        {/* Glass Filters */}
+        <div className="glass-panel p-5 mb-5 space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#565d7d] mr-2">
+              Verdict:
+            </span>
+            {VERDICT_FILTERS.map((v) => (
+              <button
+                key={v}
+                type="button"
+                onClick={() => setActiveVerdict(v)}
+                className={`px-3 py-1 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                  activeVerdict === v
+                    ? 'bg-[#12142b] text-white border-[#12142b]'
+                    : 'bg-white/75 text-[#565d7d] border-[#1e235a]/12 hover:text-[#12142b]'
+                }`}
+              >
+                {v}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#565d7d] mr-2">
+              Language:
+            </span>
+            {LANG_FILTERS.map((l) => (
+              <button
+                key={l}
+                type="button"
+                onClick={() => setActiveLang(l)}
+                className={`px-3 py-1 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                  activeLang === l
+                    ? 'bg-[#4f9dff] text-white border-[#4f9dff]'
+                    : 'bg-white/75 text-[#565d7d] border-[#1e235a]/12 hover:text-[#12142b]'
+                }`}
+              >
+                {l}
+              </button>
+            ))}
           </div>
         </div>
 
-        {/* The Ruled Table */}
-        <div className="border border-ink-black overflow-x-auto bg-paper">
-          <table className="w-full text-left font-sans text-sm border-collapse min-w-[800px]">
-            <thead>
-              <tr className="border-b border-ink-black">
-                <th className="p-4 font-normal text-ink-black border-r border-ink-black w-[180px]">Submission Time</th>
-                <th className="p-4 font-bold text-ink-black border-r border-ink-black">Problem Title</th>
-                <th className="p-4 font-normal text-ink-black border-r border-ink-black w-[120px]">Language</th>
-                <th className="p-4 font-normal text-ink-black border-r border-ink-black w-[160px] text-center">Verdict</th>
-                <th className="p-4 font-normal text-ink-black border-r border-ink-black w-[120px] text-right">Runtime (ms)</th>
-                <th className="p-4 font-normal text-ink-black w-[120px] text-right">Memory (MB)</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-ink-black">
-              {submissions.map((sub, idx) => {
-                const verdict = (sub.status === 'QUEUED' || sub.status === 'RUNNING') ? 'PENDING' : sub.status;
-                return (
-                  <tr key={idx} className="hover:bg-grid/30 transition-colors">
-                    <td className="p-4 border-r border-ink-black font-mono">
-                      <Link href={`/submissions/${sub.id}`} className="hover:underline hover:text-stamp-red">
-                        {new Date(sub.created_at).toLocaleString()}
-                      </Link>
-                    </td>
-                    <td className="p-4 border-r border-ink-black font-medium">{sub.problems?.title || 'Unknown'}</td>
-                    <td className="p-4 border-r border-ink-black font-mono">{sub.language}</td>
-                    <td className="p-4 border-r border-ink-black text-center">
-                      <VerdictStamp verdict={verdict} size="sm" />
-                    </td>
-                    <td className="p-4 border-r border-ink-black font-mono text-right text-lg">
-                      {sub.runtime_ms != null ? sub.runtime_ms : '--'} {sub.runtime_ms != null && 'ms'}
-                    </td>
-                    <td className="p-4 font-mono text-right text-lg">
-                      {sub.memory_kb != null ? Math.round(sub.memory_kb / 1024) : '--'} {sub.memory_kb != null && 'MB'}
-                    </td>
+        {/* Table / Empty State */}
+        <div className="glass-solid overflow-hidden">
+          {!authLoading && !user ? (
+            <div className="p-12 text-center space-y-3">
+              <h3 className="text-lg font-semibold">Sign in to view your submissions</h3>
+              <p className="text-sm text-[#565d7d]">Your judged runs and verdicts appear here.</p>
+              <Link
+                href="/login"
+                className="inline-block px-5 py-2.5 rounded-[14px] bg-[#12142b] text-white text-sm font-semibold"
+              >
+                Sign in
+              </Link>
+            </div>
+          ) : loading ? (
+            <div className="p-12 text-center text-sm text-[#565d7d]">Loading submissions...</div>
+          ) : submissions.length === 0 ? (
+            <div className="p-12 text-center space-y-3">
+              <h3 className="text-lg font-semibold">No submissions yet</h3>
+              <p className="text-sm text-[#565d7d]">Solve a problem and your results show up here.</p>
+              <Link
+                href="/problems"
+                className="inline-block px-5 py-2.5 rounded-[14px] bg-[#12142b] text-white text-sm font-semibold"
+              >
+                Solve your first
+              </Link>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-[#1e235a]/12 text-xs font-semibold uppercase tracking-wider text-[#565d7d]">
+                    <th className="py-3.5 px-5">Time</th>
+                    <th className="py-3.5 px-5">Problem</th>
+                    <th className="py-3.5 px-5 hidden sm:table-cell">Language</th>
+                    <th className="py-3.5 px-5">Verdict</th>
+                    <th className="py-3.5 px-5 text-right hidden sm:table-cell">Runtime</th>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                </thead>
+                <tbody className="divide-y divide-[#1e235a]/10 text-sm">
+                  {submissions.map((sub) => (
+                    <tr key={sub.id} className="hover:bg-[#4f9dff]/8 transition-colors">
+                      <td className="py-4 px-5 text-xs font-mono text-[#565d7d] whitespace-nowrap">
+                        {new Date(sub.created_at).toLocaleString()}
+                      </td>
+                      <td className="py-4 px-5 font-semibold text-[#12142b]">
+                        <Link href={`/submissions/${sub.id}`} className="hover:text-[#4f9dff]">
+                          {sub.problems?.title || 'Problem'}
+                        </Link>
+                      </td>
+                      <td className="py-4 px-5 text-[#565d7d] uppercase font-mono text-xs hidden sm:table-cell">
+                        {sub.language}
+                      </td>
+                      <td className="py-4 px-5">
+                        <Link href={`/submissions/${sub.id}`}>
+                          <span
+                            className={`inline-block px-2.5 py-0.5 rounded-full border text-xs font-semibold ${verdictBadgeClass(
+                              sub.status
+                            )}`}
+                          >
+                            {sub.status.replace(/_/g, ' ')}
+                          </span>
+                        </Link>
+                      </td>
+                      <td className="py-4 px-5 text-right font-mono text-xs text-[#565d7d] hidden sm:table-cell">
+                        {sub.runtime_ms ? `${sub.runtime_ms} ms` : '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
-
-        {/* Pagination */}
-        <div className="mt-6 font-mono text-sm">
-          <span>1 | 2 | 3 | ... NEXT</span>
-        </div>
-
       </main>
+
+      <Footer />
     </div>
   );
 }

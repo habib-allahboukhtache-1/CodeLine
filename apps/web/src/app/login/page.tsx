@@ -2,118 +2,104 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Input } from '../../components/ui/Input';
-import { Button } from '../../components/ui/Button';
 import { useRouter } from 'next/navigation';
+import { GlobalNav, Footer, GlassBackdrop } from '../../components/ui/Navigation';
 import { supabase } from '../../lib/supabase';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const router = useRouter();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    
+    setSubmitting(true);
+
     try {
       const { error: authError } = await supabase.auth.signInWithPassword({
         email,
         password,
       });
-      
+
       if (authError) throw authError;
-      
+
       router.push('/dashboard');
     } catch (err: any) {
       setError(err.message);
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  const currentDate = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).toUpperCase();
-
   return (
-    <div className="min-h-screen relative flex bg-[#e8e9e4]">
-      
-      {/* Background split: graph paper left, dark desk right */}
-      <div className="absolute inset-0 flex z-0 pointer-events-none">
-        <div className="w-[60%] h-full bg-graph-paper"></div>
-        <div className="w-[40%] h-full bg-[#111111] shadow-2xl relative overflow-hidden">
-          {/* Simulated stack of graded papers */}
-          <div className="absolute right-[-10%] bottom-[-20%] w-[120%] h-[120%] -rotate-12 bg-white shadow-[0_0_20px_rgba(0,0,0,0.5)] border border-gray-300">
-            {/* Lined paper pattern */}
-            <div className="w-full h-full" style={{ backgroundImage: 'linear-gradient(transparent 95%, #cbd5e1 95%)', backgroundSize: '100% 2rem', paddingTop: '4rem' }}>
-              <div className="w-[2px] h-full bg-red-400 opacity-50 absolute left-12 top-0"></div>
-              
-              {/* Graded circles */}
-              <div className="absolute right-32 top-32 w-16 h-16 rounded-full border-4 border-stamp-red flex items-center justify-center text-stamp-red font-stamp text-4xl -rotate-12 mix-blend-multiply opacity-80">A</div>
-              <div className="absolute right-40 top-64 w-16 h-16 rounded-full border-4 border-stamp-red flex items-center justify-center text-stamp-red font-stamp text-4xl rotate-6 mix-blend-multiply opacity-80">C</div>
-            </div>
-            {/* Fake pages underneath */}
-            <div className="absolute inset-0 bg-white shadow-lg rotate-2 translate-x-2 translate-y-2 -z-10 border border-gray-300"></div>
-            <div className="absolute inset-0 bg-white shadow-lg -rotate-1 translate-x-4 translate-y-4 -z-20 border border-gray-300"></div>
-          </div>
-        </div>
-      </div>
+    <div className="min-h-screen flex flex-col relative bg-[#f4f5fb] text-[#12142b]">
+      <GlassBackdrop />
+      <GlobalNav />
 
-      {/* Main Content Area */}
-      <div className="w-full max-w-7xl mx-auto flex z-10">
-        
-        {/* Left Form Area */}
-        <div className="w-full md:w-[60%] p-12 lg:p-24 flex flex-col justify-center min-h-screen">
-          <div className="mb-12 text-ink-black font-mono text-sm tracking-widest uppercase">
-            {currentDate}. Daily Problems Solved: 14 / 21.
-          </div>
-          
-          <div className="bg-[#f4f5f0] p-12 shadow-2xl border border-gray-200 relative max-w-xl">
-            <h1 className="font-stamp text-5xl font-bold text-ink-black mb-4 uppercase tracking-tight">Sign In</h1>
-            <h2 className="font-sans text-sm tracking-[0.2em] font-bold text-ink-black mb-12 uppercase flex items-center gap-2">
-              CODEARENA / THE JUDGE'S DESK <span className="w-2 h-2 rounded-full bg-ink-black inline-block"></span>
-            </h2>
-            
-            <form onSubmit={handleSubmit} className="space-y-8 flex flex-col items-start">
-              <div className="w-full flex items-center gap-4">
-                <span className="w-28 font-sans text-lg font-medium text-ink-black">Username:</span>
-                <div className="flex-grow">
-                  <Input 
-                    type="text"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    required
-                  />
-                </div>
-              </div>
-              
-              <div className="w-full flex items-center gap-4">
-                <span className="w-28 font-sans text-lg font-medium text-ink-black">Password:</span>
-                <div className="flex-grow relative">
-                  <Input 
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    error={error}
-                    required
-                  />
-                </div>
-              </div>
-              
-              <Link href="#" className="font-sans text-lg text-ink-black hover:underline underline-offset-4 mt-2">
-                Forgot Password?
+      <main className="relative z-10 flex-grow flex items-center justify-center px-4 py-12 animate-glass-up">
+        <div className="w-full max-w-[440px] glass-panel p-7 sm:p-8">
+          <h1 className="text-3xl font-bold tracking-tight">Sign in</h1>
+          <p className="text-sm text-[#565d7d] mt-1 mb-6">Welcome back to CodeLine.</p>
+
+          {error && (
+            <div className="mb-4 p-3 rounded-xl bg-[#f0686b]/12 border border-[#f0686b]/40 text-xs font-medium text-[#c94145]">
+              {error}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <label className="block text-sm font-semibold">
+              Email
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                placeholder="you@example.com"
+                className="mt-1.5 w-full px-3.5 py-3 rounded-[13px] bg-white/85 border border-[#1e235a]/14 text-sm font-normal text-[#12142b] focus:outline-none focus:ring-2 focus:ring-[#4f9dff]"
+              />
+            </label>
+
+            <label className="block text-sm font-semibold">
+              Password
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                placeholder="••••••••"
+                className="mt-1.5 w-full px-3.5 py-3 rounded-[13px] bg-white/85 border border-[#1e235a]/14 text-sm font-normal text-[#12142b] focus:outline-none focus:ring-2 focus:ring-[#4f9dff]"
+              />
+            </label>
+
+            <div className="flex justify-end">
+              <Link href="/forgot-password" className="text-xs font-medium text-[#4f9dff] hover:underline">
+                Forgot password?
               </Link>
-              
-              <div className="mt-8 flex flex-col gap-6 items-start">
-                <Button type="submit" variant="primary">Sign In</Button>
-                
-                <div className="font-sans text-lg text-ink-black">
-                  Don't have an account? <Link href="/register" className="hover:underline underline-offset-4 decoration-2">Register</Link>
-                </div>
-              </div>
-            </form>
-          </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full py-3 rounded-[14px] bg-[#12142b] text-[#f4f5fb] text-sm font-semibold hover:opacity-90 transition-opacity disabled:opacity-50 cursor-pointer"
+            >
+              {submitting ? 'Signing in...' : 'Sign in'}
+            </button>
+          </form>
+
+          <p className="mt-5 text-sm text-[#565d7d] text-center">
+            No account?{' '}
+            <Link href="/register" className="font-semibold text-[#12142b] hover:text-[#4f9dff]">
+              Register
+            </Link>
+          </p>
         </div>
-        
-      </div>
+      </main>
+
+      <Footer />
     </div>
   );
 }
