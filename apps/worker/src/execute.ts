@@ -54,9 +54,13 @@ export async function executeCode(
         proc.on('close', (code) => {
             clearTimeout(timeoutHandle);
             const endTime = Date.now();
+            
+            // Sanitize internal container paths from output
+            const sanitize = (str: string) => str.replace(/\/sandbox\//g, '');
+            
             resolve({
-                stdout,
-                stderr,
+                stdout: sanitize(stdout),
+                stderr: sanitize(stderr),
                 exitCode: code,
                 timeTakenMs: endTime - startTime,
                 timedOut

@@ -1,6 +1,7 @@
 import { spawn } from 'child_process';
 import { promisify } from 'util';
 import { LANGUAGES } from './config';
+import { logger } from './logger';
 
 const exec = promisify(require('child_process').exec);
 
@@ -38,7 +39,7 @@ export async function deleteSandboxVolume(volumeName: string): Promise<void> {
     try {
         await exec(`docker volume rm ${volumeName}`);
     } catch (err) {
-        console.error(`Failed to delete volume ${volumeName}:`, err);
+        logger.error('Failed to delete volume', { volumeName, error: String(err) });
     }
 }
 
@@ -69,10 +70,11 @@ export async function compileCode(volumeName: string, language: string): Promise
         proc.stderr.on('data', (data) => stderr += data.toString());
 
         proc.on('close', (code) => {
+            const sanitize = (str: string) => str.replace(/\/sandbox\//g, '');
             resolve({
                 success: code === 0,
-                stdout,
-                stderr
+                stdout: sanitize(stdout),
+                stderr: sanitize(stderr)
             });
         });
         
