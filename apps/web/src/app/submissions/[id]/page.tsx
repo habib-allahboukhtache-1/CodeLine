@@ -1,38 +1,43 @@
 "use client";
 
 import React, { useEffect, useState, use } from 'react';
-import { GlobalNav } from '../../../components/ui/Navigation';
-import { VerdictStamp } from '../../../components/ui/VerdictStamp';
+import Link from 'next/link';
+import { GlobalNav, Footer, GlassBackdrop } from '../../../components/ui/Navigation';
 import { supabase } from '../../../lib/supabase';
-import { useRouter } from 'next/navigation';
 
 export default function SubmissionResultPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const router = useRouter();
   const [submission, setSubmission] = useState<any>(null);
   const [results, setResults] = useState<any[]>([]);
 
   useEffect(() => {
     async function loadData() {
-      const { data: sub } = await supabase.from('submissions').select('*').eq('id', id).single();
-      const { data: res } = await supabase.from('submission_results').select('*, test_cases(*)').eq('submission_id', id);
+      const [{ data: sub }, { data: res }] = await Promise.all([
+        supabase.from('submissions').select('*, problems(id, title)').eq('id', id).single(),
+        supabase.from('submission_results').select('*, test_cases(*)').eq('submission_id', id),
+      ]);
       if (sub) setSubmission(sub);
       if (res) setResults(res);
     }
     loadData();
 
-    const channel = supabase.channel(`sub_result_${id}`)
-      .on('postgres_changes', {
-        event: 'UPDATE',
-        schema: 'public',
-        table: 'submissions',
-        filter: `id=eq.${id}`
-      }, (payload) => {
-        setSubmission(payload.new);
-        if (payload.new.status !== 'QUEUED' && payload.new.status !== 'RUNNING') {
-          loadData();
+    const channel = supabase
+      .channel(`sub_result_${id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'submissions',
+          filter: `id=eq.${id}`,
+        },
+        (payload) => {
+          setSubmission((prev: any) => ({ ...(prev || {}), ...payload.new }));
+          if (payload.new.status !== 'QUEUED' && payload.new.status !== 'RUNNING') {
+            loadData();
+          }
         }
-      })
+      )
       .subscribe();
 
     return () => {
@@ -42,120 +47,96 @@ export default function SubmissionResultPage({ params }: { params: Promise<{ id:
 
   if (!submission) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-graph-paper">
-        <div className="font-mono text-xl uppercase tracking-widest text-ink-black">Loading Results...</div>
+      <div className="min-h-screen flex flex-col bg-[#f4f5fb] text-[#12142b]">
+        <GlassBackdrop />
+        <GlobalNav />
+        <div className="relative z-10 flex-grow flex items-center justify-center text-sm text-[#565d7d]">
+          Loading submission result...
+        </div>
       </div>
     );
   }
 
   const status = submission.status;
-  const verdict = (status === 'QUEUED' || status === 'RUNNING') ? 'PENDING' : status;
-  const isFail = verdict !== 'ACCEPTED' && verdict !== 'PENDING';
-  
-  const failingResult = results.find(r => r.status !== 'ACCEPTED');
-  
+  const isAccepted = status === 'ACCEPTED';
+  const isPending = status === 'QUEUED' || status === 'RUNNING';
+  const failingResult = results.find((r) => r.status !== 'ACCEPTED');
+
   return (
-    <div className="min-h-screen flex flex-col bg-graph-paper relative overflow-hidden">
+    <div className="min-h-screen flex flex-col relative bg-[#f4f5fb] text-[#12142b]">
+      <GlassBackdrop />
       <GlobalNav />
-      
-      <main className="flex-grow w-full max-w-4xl mx-auto p-4 md:p-12 relative z-10 flex flex-col">
-        
-        {/* Hero Section: The Stamp */}
-        <div className="relative flex justify-center items-center py-20 md:py-32">
-          
-          {/* Blood/Ink Splatter effect if failed */}
-          {isFail && (
-            <div className="absolute inset-0 flex justify-center items-center pointer-events-none opacity-60 mix-blend-multiply">
-              {/* Fake splatters using blurred red divs */}
-              <div className="absolute w-32 h-12 bg-stamp-red/40 rounded-[100%] blur-xl transform -rotate-12 translate-x-20 translate-y-10"></div>
-              <div className="absolute w-12 h-12 bg-stamp-red/60 rounded-full blur-md transform translate-x-40 -translate-y-10"></div>
-              <div className="absolute w-4 h-4 bg-stamp-red/80 rounded-full blur-sm transform -translate-x-48 translate-y-20"></div>
-              <div className="absolute w-6 h-3 bg-stamp-red/70 rounded-full blur-[2px] transform rotate-45 translate-x-52 translate-y-16"></div>
-              <div className="absolute w-2 h-2 bg-stamp-red/90 rounded-full blur-[1px] transform -translate-x-32 -translate-y-8"></div>
-              
-              {/* Scattered tiny dots using radial gradient background */}
-              <div className="absolute inset-0 opacity-40 bg-[radial-gradient(var(--color-stamp-red)_1px,transparent_1px)] bg-[size:40px_40px] [mask-image:radial-gradient(ellipse_at_center,black,transparent_50%)]"></div>
-            </div>
-          )}
 
-          <VerdictStamp verdict={verdict} size="hero" className="relative z-10 shadow-2xl drop-shadow-2xl" />
-        </div>
-
-        {/* Middle Section: Test Cases & Stats */}
-        <div className="flex flex-col md:flex-row gap-12 mb-12">
-          
-          {/* Left: Test Cases Checklist */}
-          <div className="flex-shrink-0 border-l border-ink-black pl-4">
-            <div className="flex flex-col border border-ink-black bg-paper">
-              {results.length > 0 ? results.map((r, idx) => (
-                <div key={r.id} className={`flex items-center px-4 py-1 gap-3 border-b border-ink-black last:border-b-0 font-mono ${r.status !== 'ACCEPTED' ? 'bg-stamp-red/10' : ''}`}>
-                  {r.status === 'ACCEPTED' ? (
-                    <span className="text-stamp-green font-bold">✓</span>
-                  ) : (
-                    <span className="text-stamp-red font-bold">✗</span>
-                  )}
-                  <span className="text-lg">Test {idx + 1}</span>
-                </div>
-              )) : (
-                <div className="px-4 py-2 font-mono text-ink-black/60">No test cases executed yet.</div>
-              )}
-            </div>
+      <main className="relative z-10 flex-grow w-full max-w-[960px] mx-auto px-4 py-9 space-y-6 animate-glass-up">
+        <div className="glass-solid p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <p className="text-xs font-mono uppercase tracking-wider text-[#565d7d]">
+              Submission #{id.slice(0, 8)} · {submission.language}
+            </p>
+            <h1 className="text-2xl sm:text-3xl font-bold text-[#12142b]">
+              {submission.problems?.title || 'Problem Submission'}
+            </h1>
           </div>
 
-          {/* Right: Runtime & Memory Stats */}
-          <div className="flex flex-grow justify-start gap-12 md:gap-24 items-end pb-2">
-            <div className="flex flex-col">
-              <span className="font-mono text-5xl md:text-6xl text-ink-black mb-1">
-                {submission.runtime_ms != null ? submission.runtime_ms : '--'} ms
-              </span>
-              <span className="font-sans text-lg uppercase tracking-wider border-t border-ink-black pt-1">Runtime</span>
-            </div>
-            
-            <div className="flex flex-col">
-              <span className="font-mono text-5xl md:text-6xl text-ink-black mb-1">
-                {submission.memory_kb != null ? Math.round(submission.memory_kb / 1024) : '--'} MB
-              </span>
-              <span className="font-sans text-lg uppercase tracking-wider border-t border-ink-black pt-1">Memory</span>
+          <span
+            className={`px-4 py-1.5 rounded-full border text-sm font-bold uppercase tracking-wide self-start sm:self-center ${
+              isAccepted
+                ? 'text-[#1c8f60] border-[#2fbf82]/50 bg-[#2fbf82]/10'
+                : isPending
+                ? 'text-[#a36f09] border-[#d89b1d]/50 bg-[#d89b1d]/10'
+                : 'text-[#c94145] border-[#f0686b]/50 bg-[#f0686b]/10'
+            }`}
+          >
+            {status.replace(/_/g, ' ')}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="glass-panel p-5">
+            <p className="text-xs uppercase tracking-wider text-[#565d7d]">Runtime</p>
+            <p className="text-2xl font-bold font-mono mt-1">
+              {submission.runtime_ms ? `${submission.runtime_ms} ms` : '—'}
+            </p>
+          </div>
+          <div className="glass-panel p-5">
+            <p className="text-xs uppercase tracking-wider text-[#565d7d]">Test Cases</p>
+            <p className="text-2xl font-bold font-mono mt-1">
+              {results.filter((r) => r.status === 'ACCEPTED').length} / {results.length || '—'}
+            </p>
+          </div>
+          <div className="glass-panel p-5 flex items-center justify-between">
+            <div>
+              <p className="text-xs uppercase tracking-wider text-[#565d7d]">Problem</p>
+              <Link
+                href={`/problems/${submission.problem_id}`}
+                className="text-sm font-semibold text-[#4f9dff] hover:underline mt-1 inline-block"
+              >
+                Open editor →
+              </Link>
             </div>
           </div>
         </div>
 
-        {/* Bottom Section: Failing Test Case Details */}
-        {isFail && failingResult && failingResult.test_cases && (
-          <div className="w-full border-t border-ink-black mt-4">
-            <table className="w-full font-mono text-base border-collapse">
-              <tbody>
-                <tr className="border-b border-ink-black bg-paper">
-                  <td className="py-3 px-4 w-[220px] font-sans font-medium border-r border-ink-black">Failing Input:</td>
-                  <td className="py-3 px-4 break-all whitespace-pre-wrap">{failingResult.test_cases.input}</td>
-                </tr>
-                <tr className="border-b border-ink-black bg-paper">
-                  <td className="py-3 px-4 font-sans font-medium border-r border-ink-black">Expected Output:</td>
-                  <td className="py-3 px-4 break-all whitespace-pre-wrap">{failingResult.test_cases.expected_output}</td>
-                </tr>
-                <tr className="border-b border-ink-black bg-paper">
-                  <td className="py-3 px-4 font-sans font-medium border-r border-ink-black">
-                    {(failingResult.status === 'COMPILE_ERROR' || failingResult.status === 'RUNTIME_ERROR' || failingResult.status === 'INTERNAL_ERROR') 
-                      ? 'Error Details:' 
-                      : 'Actual Output:'}
-                  </td>
-                  <td className="py-3 px-4 break-all whitespace-pre-wrap">{failingResult.output || 'No output'}</td>
-                </tr>
-              </tbody>
-            </table>
+        {failingResult && (
+          <div className="glass-solid p-6 space-y-3 border-[#f0686b]/40">
+            <h2 className="text-base font-bold text-[#c94145]">
+              Failed Case Output ({failingResult.status.replace(/_/g, ' ')})
+            </h2>
+            <pre className="p-4 rounded-2xl bg-[#0b0d1d] text-[#e6e9ff] font-mono text-xs overflow-auto">
+              {failingResult.output || 'No output recorded.'}
+            </pre>
           </div>
         )}
 
-        {/* Action Button */}
-        <div className="mt-8">
-          <button 
-            onClick={() => router.push(`/problems/${submission.problem_id}`)}
-            className="bg-stamp-red hover:bg-[#8f2f25] transition-colors text-white font-sans font-medium uppercase tracking-widest px-8 py-3 shadow-md active:translate-y-[1px]">
-            Submit Again
-          </button>
+        <div className="glass-solid p-6 space-y-3">
+          <h2 className="text-base font-bold text-[#12142b]">Submitted Source</h2>
+          <pre className="p-5 rounded-2xl bg-[#0b0d1d] text-[#e6e9ff] font-mono text-xs sm:text-sm overflow-auto">
+            {submission.source_code}
+          </pre>
         </div>
-
       </main>
+
+      <Footer />
     </div>
   );
 }
