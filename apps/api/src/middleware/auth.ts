@@ -1,31 +1,34 @@
 import { Request, Response, NextFunction } from 'express';
-import jwt from 'jsonwebtoken';
-
-const JWT_SECRET = process.env.JWT_SECRET || 'super-secret-jwt-key';
+import { supabase } from '../supabase';
 
 export interface AuthRequest extends Request {
   user?: {
     userId: string;
-    role: string;
+    email?: string;
   };
+  authHeader?: string;
 }
 
-export function authenticate(req: AuthRequest, res: Response, next: NextFunction) {
+export const authenticate = async (req: AuthRequest, res: Response, next: NextFunction) => {
   const authHeader = req.headers.authorization;
+
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return res.status(401).json({ error: 'Unauthorized: Missing token' });
+    return res.status(401).json({ error: 'Missing or invalid authorization header' });
   }
 
   const token = authHeader.split(' ')[1];
 
   try {
-    const payload = jwt.verify(token, JWT_SECRET) as any;
-    req.user = {
-      userId: payload.userId,
-      role: payload.role,
-    };
+    const { data: { user }, error } = await supabase.auth.getUser(token);
+
+    if (error || !user) {
+      return res.status(401).json({ error: 'Invalid or expired token' });
+    }
+
+    req.user = { userId: user.id, email: user.email };
+    req.authHeader = authHeader; // save for scoping Supabase client later
     next();
   } catch (err) {
-    return res.status(401).json({ error: 'Unauthorized: Invalid token' });
+    res.status(401).json({ error: 'Invalid token' });
   }
-}
+};
