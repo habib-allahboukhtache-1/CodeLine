@@ -2,6 +2,7 @@
 
 import React, { use, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { GlobalNav, Footer, GlassBackdrop } from '../../../components/ui/Navigation';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../context/AuthContext';
 
@@ -61,15 +62,11 @@ export default function ContestDashboardPage({ params }: { params: Promise<{ id:
         const isSolved = subsForProb.some((s) => s.status === 'ACCEPTED');
         const hasFailed = !isSolved && subsForProb.some((s) => s.status !== 'QUEUED' && s.status !== 'RUNNING');
 
-        const status = isSolved ? 'solved' : hasFailed ? 'failed' : 'unsolved';
-        const dot = isSolved ? 'text-stamp-green' : hasFailed ? 'text-stamp-red' : 'text-stamp-amber';
-
         return {
           letter: cp.label,
           problemId: cp.problem_id,
           title: cp.problems?.title || 'Untitled Problem',
-          status,
-          dot,
+          status: isSolved ? 'solved' : hasFailed ? 'failed' : 'unsolved',
         };
       });
       setProblems(mapped);
@@ -98,19 +95,27 @@ export default function ContestDashboardPage({ params }: { params: Promise<{ id:
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#1B1F1A] text-[#EEF0EC] font-mono uppercase tracking-widest">
-        Loading Contest...
+      <div className="min-h-screen flex flex-col bg-[#f4f5fb] text-[#12142b]">
+        <GlassBackdrop />
+        <GlobalNav />
+        <div className="relative z-10 flex-grow flex items-center justify-center text-sm text-[#565d7d]">
+          Loading contest...
+        </div>
       </div>
     );
   }
 
   if (!contest) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[#1B1F1A] text-[#EEF0EC] font-mono space-y-4">
-        <div className="text-xl uppercase tracking-widest">Contest Not Found</div>
-        <Link href="/contests" className="text-stamp-red hover:underline text-sm">
-          Back to Contests
-        </Link>
+      <div className="min-h-screen flex flex-col bg-[#f4f5fb] text-[#12142b]">
+        <GlassBackdrop />
+        <GlobalNav />
+        <div className="relative z-10 flex-grow flex flex-col items-center justify-center gap-3">
+          <h1 className="text-2xl font-bold">Contest not found</h1>
+          <Link href="/contests" className="text-sm font-semibold text-[#4f9dff] hover:underline">
+            Back to contests →
+          </Link>
+        </div>
       </div>
     );
   }
@@ -119,72 +124,78 @@ export default function ContestDashboardPage({ params }: { params: Promise<{ id:
   const hasEnded = nowMs > new Date(contest.end_time).getTime();
 
   return (
-    <div className="min-h-screen flex flex-col relative bg-[#1B1F1A] text-[#EEF0EC] font-sans selection:bg-white/20">
-      
-      {/* Top minimal nav */}
-      <nav className="flex justify-between items-center px-6 py-4 border-b border-white/10">
-        <Link href="/" className="font-stamp text-xl font-bold uppercase tracking-tight">CodeArena</Link>
-        <div className="font-sans text-sm text-white/50">The Judge&apos;s Desk</div>
-      </nav>
+    <div className="min-h-screen flex flex-col relative bg-[#f4f5fb] text-[#12142b]">
+      <GlassBackdrop />
+      <GlobalNav />
 
-      <main className="flex-grow max-w-4xl mx-auto w-full px-6 md:px-12 py-12 flex flex-col">
-        
-        <h1 className="font-stamp text-2xl font-bold mb-8 uppercase tracking-widest text-white/90">
-          {contest.title}
-        </h1>
-        
-        <div className="flex flex-col items-center justify-center mb-16 space-y-4">
-          <div className="font-mono text-4xl md:text-6xl tracking-tight text-white">
-            {hasEnded
-              ? 'CONTEST ENDED'
-              : hasStarted
-              ? `TIME REMAINING: ${formatCountdown(contest.end_time, nowMs)}`
-              : `STARTS IN: ${formatCountdown(contest.start_time, nowMs)}`}
+      <main className="relative z-10 flex-grow w-full max-w-[960px] mx-auto px-4 py-9 space-y-6 animate-glass-up">
+        <div className="glass-solid p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-bold">{contest.title}</h1>
+            <p className="text-sm text-[#565d7d] mt-1 font-mono">
+              Score: {participant.score} pts · Rank: {participant.rank}
+            </p>
           </div>
-          <div className="font-mono text-lg text-white/70 space-y-1 text-center">
-            <div>CURRENT SCORE: {participant.score} pts</div>
-            <div>CURRENT RANK: {participant.rank}</div>
+          <div className="text-left sm:text-right">
+            <p className="text-xs uppercase tracking-wider text-[#565d7d]">
+              {hasEnded ? 'Status' : hasStarted ? 'Time remaining' : 'Starts in'}
+            </p>
+            <p className="font-mono text-2xl sm:text-3xl font-bold text-[#4f9dff] tabular-nums">
+              {hasEnded
+                ? 'Ended'
+                : hasStarted
+                ? formatCountdown(contest.end_time, nowMs)
+                : formatCountdown(contest.start_time, nowMs)}
+            </p>
           </div>
         </div>
 
-        <div className="w-full relative">
-          <Link href={`/contests/${id}/standings`} className="absolute -top-8 right-0 text-stamp-red hover:underline font-mono text-sm">
-            View Leaderboard
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-bold">Problems</h2>
+          <Link
+            href={`/contests/${id}/standings`}
+            className="text-sm font-semibold text-[#4f9dff] hover:underline"
+          >
+            View standings →
           </Link>
-          <Link href="/problems" className="absolute -top-8 left-0 text-stamp-red hover:underline font-mono text-sm">
-            Open Problem Set
-          </Link>
-
-          <div className="border-t border-white/20">
-            {problems.length === 0 ? (
-              <div className="py-8 text-center font-mono text-white/50 border-b border-white/10">
-                No problems assigned to this contest yet.
-              </div>
-            ) : problems.map((prob) => (
-              <Link key={prob.problemId} href={`/problems/${prob.problemId}`} className="flex items-center justify-between py-6 border-b border-white/10 hover:bg-white/5 transition-colors group cursor-pointer px-4">
-                
-                <div className="flex items-center gap-6">
-                  <span className="font-mono text-xl text-white/80 w-8">{prob.letter}</span>
-                  <span className={`text-xs ${prob.dot}`}>●</span>
-                  <span className="font-sans text-lg">{prob.title}</span>
-                </div>
-                
-                <div className="font-sans text-sm">
-                  {prob.status === 'solved' && (
-                    <span className="text-white/70 text-xl">✓</span>
-                  )}
-                  {prob.status === 'failed' && (
-                    <span className="text-stamp-red font-mono">✗ Attempted</span>
-                  )}
-                </div>
-
-              </Link>
-            ))}
-          </div>
         </div>
 
+        <div className="glass-solid overflow-hidden">
+          {problems.length === 0 ? (
+            <div className="p-10 text-center text-sm text-[#565d7d]">
+              No problems assigned to this contest yet.
+            </div>
+          ) : (
+            <div className="divide-y divide-[#1e235a]/10">
+              {problems.map((prob) => (
+                <Link
+                  key={prob.problemId}
+                  href={`/problems/${prob.problemId}`}
+                  className="p-5 flex items-center justify-between gap-4 hover:bg-[#4f9dff]/8 transition-colors"
+                >
+                  <div className="flex items-center gap-4">
+                    <span className="font-mono text-sm font-bold text-[#4f9dff] w-6">
+                      {prob.letter}
+                    </span>
+                    <span className="font-semibold text-[#12142b]">{prob.title}</span>
+                  </div>
+                  <span className="text-xs font-semibold">
+                    {prob.status === 'solved' ? (
+                      <span className="text-[#1c8f60]">✓ Solved</span>
+                    ) : prob.status === 'failed' ? (
+                      <span className="text-[#c94145]">✗ Attempted</span>
+                    ) : (
+                      <span className="text-[#565d7d]">Unsolved</span>
+                    )}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
       </main>
 
+      <Footer />
     </div>
   );
 }
