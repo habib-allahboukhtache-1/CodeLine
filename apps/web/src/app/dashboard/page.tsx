@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { GlobalNav, Footer } from '../../components/ui/Navigation';
+import { GlobalNav, Footer, GlassBackdrop } from '../../components/ui/Navigation';
+import { DifficultyTag } from '../../components/ui/DifficultyTag';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
 
@@ -23,15 +24,16 @@ export default function DashboardPage() {
     async function loadDashboard() {
       if (!user) return;
 
-      const { data: userSubs } = await supabase
-        .from('submissions')
-        .select('id, status, created_at, problem_id, problems(difficulty)')
-        .eq('user_id', user.id);
-
-      const { data: allAccepted } = await supabase
-        .from('submissions')
-        .select('user_id, problem_id')
-        .eq('status', 'ACCEPTED');
+      const [{ data: userSubs }, { data: allAccepted }] = await Promise.all([
+        supabase
+          .from('submissions')
+          .select('id, status, created_at, problem_id, problems(difficulty)')
+          .eq('user_id', user.id),
+        supabase
+          .from('submissions')
+          .select('user_id, problem_id')
+          .eq('status', 'ACCEPTED'),
+      ]);
 
       if (userSubs) {
         setTotalSubmissions(userSubs.length);
@@ -39,12 +41,12 @@ export default function DashboardPage() {
         const uniqueSolved = new Set(acceptedSubs.map((s) => s.problem_id));
         setSolvedCount(uniqueSolved.size);
 
-        const rate = userSubs.length > 0
-          ? `${((acceptedSubs.length / userSubs.length) * 100).toFixed(1)}%`
-          : '0%';
+        const rate =
+          userSubs.length > 0
+            ? `${((acceptedSubs.length / userSubs.length) * 100).toFixed(1)}%`
+            : '0%';
         setAcceptanceRate(rate);
 
-        // Difficulty breakdown
         const solvedByDiff = {
           easy: new Set<string>(),
           medium: new Set<string>(),
@@ -67,7 +69,6 @@ export default function DashboardPage() {
           hard: { solved: solvedByDiff.hard.size, accepted: acceptedByDiff.hard },
         });
 
-        // 52x7 heatmap (last 364 days)
         const countsByDay = new Map<string, number>();
         for (const s of userSubs) {
           const dayKey = new Date(s.created_at).toISOString().slice(0, 10);
@@ -96,7 +97,7 @@ export default function DashboardPage() {
         }
         const sorted = Array.from(solvedMap.entries()).sort((a, b) => b[1].size - a[1].size);
         const idx = sorted.findIndex(([uid]) => uid === user.id);
-        setRank(idx >= 0 ? `${idx + 1}` : 'Unranked');
+        setRank(idx >= 0 ? `#${idx + 1}` : '—');
       }
     }
 
@@ -105,137 +106,117 @@ export default function DashboardPage() {
 
   const getColorForIntensity = (intensity: number) => {
     switch (intensity) {
-      case 1: return 'bg-[#92b59b]';
-      case 2: return 'bg-[#5c8b67]';
-      case 3: return 'bg-[#3b6645]';
-      case 4: return 'bg-[#1e4225]';
-      default: return 'bg-[#c5d1c8]';
+      case 1: return 'bg-[#4f9dff]/35';
+      case 2: return 'bg-[#4f9dff]/60';
+      case 3: return 'bg-[#4f9dff]/85';
+      case 4: return 'bg-[#12142b]';
+      default: return 'bg-[#1e235a]/10';
     }
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#f4f5f0] bg-graph-paper">
+    <div className="min-h-screen flex flex-col relative bg-[#f4f5fb] text-[#12142b]">
+      <GlassBackdrop />
       <GlobalNav />
 
-      <main className="flex-grow w-full max-w-5xl mx-auto px-6 py-12 relative z-10 flex flex-col">
-
-        {/* Main Dashboard Container */}
-        <div className="w-full bg-[#f4f5f0]/90 backdrop-blur-sm border border-ink-black shadow-[8px_8px_0px_0px_rgba(26,26,26,0.15)] p-8 md:p-12 font-mono text-ink-black">
-          {!authLoading && !user ? (
-            <div className="text-center py-12 space-y-4">
-              <p className="uppercase tracking-widest text-sm">Log in to view your live dashboard metrics.</p>
-              <Link
-                href="/login"
-                className="inline-block px-6 py-2 bg-stamp-red text-white uppercase text-sm tracking-widest font-bold border border-ink-black"
-              >
-                Login
-              </Link>
-            </div>
-          ) : (
-            <>
-              {/* Top Stats Section */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-0 border-b border-ink-black pb-8 mb-8">
-                <div className="flex flex-col justify-center px-4 md:border-r border-ink-black border-b md:border-b-0 pb-6 md:pb-0">
-                  <span className="text-5xl md:text-7xl font-sans tracking-tight font-medium">{solvedCount}</span>
-                  <span className="text-sm tracking-widest mt-2 uppercase">Solved Count</span>
-                </div>
-                <div className="flex flex-col justify-center px-4 md:px-8 md:border-r border-ink-black border-b md:border-b-0 py-6 md:py-0">
-                  <span className="text-5xl md:text-7xl font-sans tracking-tight font-medium">{acceptanceRate}</span>
-                  <span className="text-sm tracking-widest mt-2 uppercase">Acceptance Rate</span>
-                </div>
-                <div className="flex flex-col justify-center px-4 md:px-8 pt-6 md:pt-0">
-                  <span className="text-5xl md:text-7xl font-sans tracking-tight font-medium">{rank}</span>
-                  <span className="text-sm tracking-widest mt-2 uppercase">Current Rank</span>
-                </div>
-              </div>
-
-              {/* Activity Heatmap */}
-              <div className="mb-12 border-b border-ink-black pb-12">
-                <h2 className="uppercase text-sm tracking-widest mb-1">Activity Heatmap</h2>
-                <p className="uppercase text-xs tracking-widest text-ink-black/70 mb-6">12 Months of Competition</p>
-
-                <div className="w-full overflow-x-auto pb-4">
-                  <div
-                    className="grid gap-[3px] min-w-max"
-                    style={{
-                      gridTemplateColumns: 'repeat(52, minmax(0, 1fr))',
-                      gridTemplateRows: 'repeat(7, minmax(0, 1fr))'
-                    }}
-                  >
-                    {heatmapData.map((intensity, i) => (
-                      <div
-                        key={i}
-                        className={`w-4 h-4 rounded-sm ${getColorForIntensity(intensity)}`}
-                      ></div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 mt-4 uppercase text-xs tracking-widest">
-                  <span>Color Intensity</span>
-                  <div className="flex gap-1">
-                    <div className="w-3 h-3 rounded-sm bg-[#c5d1c8]"></div>
-                    <div className="w-3 h-3 rounded-sm bg-[#92b59b]"></div>
-                    <div className="w-3 h-3 rounded-sm bg-[#5c8b67]"></div>
-                    <div className="w-3 h-3 rounded-sm bg-[#3b6645]"></div>
-                    <div className="w-3 h-3 rounded-sm bg-[#1e4225]"></div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Difficulty Stats */}
-              <div className="mb-12 border-b border-ink-black pb-12">
-                <table className="w-full text-left uppercase text-sm tracking-widest">
-                  <thead>
-                    <tr className="border-b border-ink-black">
-                      <th className="py-2 font-normal w-1/3">Difficulty <span className="inline-block w-2 h-2 rounded-full bg-ink-black ml-1"></span></th>
-                      <th className="py-2 font-normal w-1/3">Solved</th>
-                      <th className="py-2 font-normal w-1/3">Accepted</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr className="border-b border-ink-black/20">
-                      <td className="py-3 flex items-center gap-2">Easy <span className="w-2 h-2 rounded-full bg-stamp-green"></span></td>
-                      <td className="py-3">{diffStats.easy.solved}</td>
-                      <td className="py-3">{diffStats.easy.accepted}</td>
-                    </tr>
-                    <tr className="border-b border-ink-black/20">
-                      <td className="py-3 flex items-center gap-2">Medium <span className="w-2 h-2 rounded-full bg-yellow-500"></span></td>
-                      <td className="py-3">{diffStats.medium.solved}</td>
-                      <td className="py-3">{diffStats.medium.accepted}</td>
-                    </tr>
-                    <tr>
-                      <td className="py-3 flex items-center gap-2">Hard <span className="w-2 h-2 rounded-full bg-[#d95d39]"></span></td>
-                      <td className="py-3">{diffStats.hard.solved}</td>
-                      <td className="py-3">{diffStats.hard.accepted}</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Milestones & Settings */}
-              <div>
-                <ul className="space-y-2 uppercase text-sm tracking-widest mb-8">
-                  <li className="flex items-center gap-3">
-                    <span className="text-lg">✓</span>
-                    {solvedCount} Unique Problems Solved
-                  </li>
-                  <li className="flex items-center gap-3">
-                    <span className="text-lg">#</span>
-                    {totalSubmissions} Total Submissions Recorded
-                  </li>
-                </ul>
-
-                <Link
-                  href="/settings"
-                  className="inline-block px-6 py-2 bg-stamp-red text-white uppercase text-sm tracking-widest font-bold hover:bg-[#8f322b] transition-colors shadow-[2px_2px_0px_0px_rgba(26,26,26,1)] border border-ink-black"
-                >
-                  Go to Settings
-                </Link>
-              </div>
-            </>
+      <main className="relative z-10 flex-grow w-full max-w-[1140px] mx-auto px-4 py-9 space-y-6 animate-glass-up">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">
+              {user ? user.username : 'Dashboard'}
+            </h1>
+            <p className="text-[#565d7d] mt-1">Your progress and activity.</p>
+          </div>
+          {user && (
+            <Link
+              href="/settings"
+              className="px-4 py-2 rounded-[14px] bg-white/85 border border-[#1e235a]/14 text-sm font-semibold hover:border-[#4f9dff] transition-colors"
+            >
+              Settings
+            </Link>
           )}
         </div>
+
+        {!authLoading && !user ? (
+          <div className="glass-panel p-12 text-center space-y-3">
+            <h3 className="text-lg font-semibold">Sign in to view your dashboard</h3>
+            <p className="text-sm text-[#565d7d]">Track your solved problems, acceptance rate, and rank.</p>
+            <Link
+              href="/login"
+              className="inline-block px-5 py-2.5 rounded-[14px] bg-[#12142b] text-white text-sm font-semibold"
+            >
+              Sign in
+            </Link>
+          </div>
+        ) : (
+          <>
+            {/* Top 3 Stat Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="glass-panel p-6">
+                <p className="text-sm text-[#565d7d]">Solved</p>
+                <p className="text-4xl font-bold mt-1 font-mono">{solvedCount}</p>
+              </div>
+              <div className="glass-panel p-6">
+                <p className="text-sm text-[#565d7d]">Acceptance</p>
+                <p className="text-4xl font-bold mt-1 font-mono">{acceptanceRate}</p>
+              </div>
+              <div className="glass-panel p-6">
+                <p className="text-sm text-[#565d7d]">Rank</p>
+                <p className="text-4xl font-bold mt-1 font-mono">{rank}</p>
+              </div>
+            </div>
+
+            {/* Difficulty Breakdown */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {[
+                { label: 'Easy' as const, data: diffStats.easy, barColor: '#2fbf82' },
+                { label: 'Medium' as const, data: diffStats.medium, barColor: '#d89b1d' },
+                { label: 'Hard' as const, data: diffStats.hard, barColor: '#f0686b' },
+              ].map((item) => (
+                <div key={item.label} className="glass-panel p-6 space-y-3">
+                  <DifficultyTag difficulty={item.label} />
+                  <div className="h-2 rounded-full bg-[#1e235a]/10 overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all duration-500"
+                      style={{
+                        width: `${Math.min(100, item.data.solved * 20)}%`,
+                        backgroundColor: item.barColor,
+                      }}
+                    />
+                  </div>
+                  <p className="text-sm text-[#565d7d]">
+                    {item.data.solved} solved · {item.data.accepted} accepted
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            {/* Activity Heatmap */}
+            <div className="glass-solid p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-base font-bold">Activity Heatmap</h2>
+                <span className="text-xs font-mono text-[#565d7d]">{totalSubmissions} total submissions</span>
+              </div>
+
+              <div className="w-full overflow-x-auto pb-2">
+                <div
+                  className="grid gap-[3px] min-w-max"
+                  style={{
+                    gridTemplateColumns: 'repeat(52, minmax(0, 1fr))',
+                    gridTemplateRows: 'repeat(7, minmax(0, 1fr))',
+                  }}
+                >
+                  {heatmapData.map((intensity, i) => (
+                    <div
+                      key={i}
+                      className={`w-3.5 h-3.5 rounded-[3px] ${getColorForIntensity(intensity)}`}
+                    />
+                  ))}
+                </div>
+              </div>
+            </div>
+          </>
+        )}
       </main>
 
       <Footer />
