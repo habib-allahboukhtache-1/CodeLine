@@ -1,26 +1,231 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  /* Global Judge's Desk Tokens (all routes except Home) */
+  --color-paper: #F4F4EF;
+  --color-paper-card: #FAF9F5;
+  --color-ink-black: #16181D;
+  --color-ink-muted: #555963;
+  --color-stamp-red: #B33A2F;
+  --color-stamp-green: #2F6B4F;
+  --color-stamp-amber: #C98A00;
+  --color-grid: #DFDFD7;
+  --color-workbench: #181B18;
+
+  /* Scoped Arena Broadcast Tokens (Home page + Home navbar only) */
+  --color-arena-bg: #0E1012;
+  --color-arena-surface: #15181C;
+  --color-arena-elevated: #1C2026;
+  --color-arena-border: #2A2F37;
+  --color-arena-text: #F2F4F0;
+  --color-arena-muted: #9BA1A6;
+  --color-arena-lime: #C8FF2E;
+  --color-verdict-green: #2FB36D;
+  --color-verdict-amber: #E5A00D;
+  --color-verdict-red: #E5484D;
+
+  --font-display: var(--font-barlow-condensed), sans-serif;
+  --font-stamp: var(--font-special-elite), monospace;
+  --font-sans: var(--font-inter), sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+@layer utilities {
+  .bg-graph-paper {
+    background-color: var(--color-paper);
+    background-image:
+      linear-gradient(to right, var(--color-grid) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--color-grid) 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+
+  .exam-sheet {
+    background-color: var(--color-paper-card);
+    border: 1.5px solid var(--color-ink-black);
+    box-shadow: 4px 4px 0 0 var(--color-ink-black);
+  }
+
+  .arena-row {
+    transition: background-color 160ms ease, transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .arena-row:hover {
+    background-color: #1C2026;
+    transform: translateX(3px);
+  }
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@keyframes broadcast-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes banner-snap {
+  0% {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-broadcast-in {
+  animation: broadcast-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.animate-banner-snap {
+  animation: banner-snap 180ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+@keyframes metro-draw-x {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes metro-draw-y {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+.metro-line-x {
+  transform-origin: left center;
+  animation: metro-draw-x 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.metro-line-y {
+  transform-origin: top center;
+  animation: metro-draw-y 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.metro-station-node {
+  transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.metro-station:hover .metro-station-node,
+.metro-station:focus-visible .metro-station-node {
+  transform: scale(1.2);
+}
+
+/* Scoped CodeLine Light & Dark Mode Tokens (Home + Home Navbar/Footer only) */
+.codeline-scope {
+  --cl-bg: #FFFFFF;
+  --cl-surface: #F8FAFC;
+  --cl-surface-hover: #F1F5F9;
+  --cl-border: #E2E8F0;
+  --cl-text: #0F172A;
+  --cl-muted: #475569;
+  --cl-subtle: #94A3B8;
+  --cl-cta-bg: #0F172A;
+  --cl-cta-text: #FFFFFF;
+}
+
+[data-theme="dark"] .codeline-scope {
+  --cl-bg: #0B1120;
+  --cl-surface: #111827;
+  --cl-surface-hover: #1E293B;
+  --cl-border: #1E293B;
+  --cl-text: #F8FAFC;
+  --cl-muted: #94A3B8;
+  --cl-subtle: #64748B;
+  --cl-cta-bg: #F8FAFC;
+  --cl-cta-text: #0B1120;
+}
+
+@keyframes metro-stroke-draw {
+  from {
+    stroke-dashoffset: 1200;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes metro-station-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes metro-next-pulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.65;
+  }
+  50% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+
+.metro-path-draw {
+  stroke-dasharray: 1200;
+  stroke-dashoffset: 1200;
+  animation: metro-stroke-draw 650ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.metro-node-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: metro-station-pop 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.metro-next-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: metro-next-pulse 1.8s ease-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-broadcast-in,
+  .animate-banner-snap,
+  .metro-line-x,
+  .metro-line-y,
+  .metro-path-draw,
+  .metro-node-pop,
+  .metro-next-ring {
+    animation: none !important;
+    stroke-dashoffset: 0 !important;
+    opacity: 1 !important;
+  }
+
+  .arena-row,
+  .metro-station-node {
+    transition: none !important;
+  }
+
+  .arena-row:hover,
+  .metro-station:hover .metro-station-node,
+  .metro-station:focus-visible .metro-station-node {
+    transform: none !important;
   }
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--color-paper);
+  color: var(--color-ink-black);
 }
