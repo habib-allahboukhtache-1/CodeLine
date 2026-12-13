@@ -128,6 +128,17 @@ export default function ProblemSolvePage({ params }: { params: Promise<{ id: str
       const submission = data;
       setLastSubId(submission.id);
 
+      // Wake up the GitHub Actions judge runner in production (no-op in local dev)
+      supabase.auth.getSession().then(({ data: sessionData }) => {
+        const accessToken = sessionData.session?.access_token;
+        if (accessToken) {
+          fetch('/api/judge', {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${accessToken}` },
+          }).catch(() => {});
+        }
+      });
+
       const channel = supabase
         .channel(`submission_${submission.id}`)
         .on(

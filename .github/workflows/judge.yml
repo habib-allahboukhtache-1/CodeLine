@@ -1,0 +1,43 @@
+name: CodeLine Judge Worker
+
+on:
+  repository_dispatch:
+    types: [judge_submission]
+  workflow_dispatch:
+
+concurrency:
+  group: codeline-judge-queue
+  cancel-in-progress: false
+
+jobs:
+  judge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build Judge Sandbox Images
+        run: |
+          docker build -t codearena-cpp -f apps/worker/sandboxes/cpp.Dockerfile apps/worker/sandboxes
+          docker build -t codearena-python -f apps/worker/sandboxes/python.Dockerfile apps/worker/sandboxes
+          docker build -t codearena-java -f apps/worker/sandboxes/java.Dockerfile apps/worker/sandboxes
+          docker build -t codearena-javascript -f apps/worker/sandboxes/javascript.Dockerfile apps/worker/sandboxes
+
+      - name: Install and build worker
+        working-directory: apps/worker
+        run: |
+          npm install
+          npm run build
+
+      - name: Drain queued submissions
+        working-directory: apps/worker
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node dist/index.js --once
