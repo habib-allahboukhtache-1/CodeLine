@@ -45,9 +45,13 @@ export default function RegisterPage() {
       if (signUpError) throw signUpError;
 
       if (data.user) {
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (data.session?.access_token) {
+          headers['Authorization'] = `Bearer ${data.session.access_token}`;
+        }
         const res = await fetch('/api/profile', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           body: JSON.stringify({ id: data.user.id, username: username.trim() }),
         });
 

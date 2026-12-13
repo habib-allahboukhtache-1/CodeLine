@@ -4,12 +4,15 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { TornEdge } from '../../components/ui/TornEdge';
 import { supabase } from '../../lib/supabase';
+import { useAuth } from '../../context/AuthContext';
 
 export default function AdminDashboardPage() {
+  const { user, loading } = useAuth();
   const [users, setUsers] = useState<any[]>([]);
   const [contests, setContests] = useState<any[]>([]);
 
   useEffect(() => {
+    if (!user || user.role !== 'ADMIN') return;
     async function fetchData() {
       const { data: profiles } = await supabase.from('profiles').select('*');
       if (profiles) {
@@ -34,7 +37,26 @@ export default function AdminDashboardPage() {
       }
     }
     fetchData();
-  }, []);
+  }, [user]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#f4f5fb] text-[#12142b] text-sm">
+        Checking permissions...
+      </div>
+    );
+  }
+
+  if (!user || user.role !== 'ADMIN') {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#f4f5fb] text-[#12142b] gap-3 px-4">
+        <h1 className="text-2xl font-bold">Admin access required</h1>
+        <Link href="/dashboard" className="text-sm font-semibold text-[#4f9dff] hover:underline">
+          Back to Dashboard →
+        </Link>
+      </div>
+    );
+  }
 
   const handleRoleChange = async (userId: string, currentRole: string) => {
     const newRole = currentRole === 'USER' ? 'ADMIN' : 'USER';
@@ -56,7 +78,7 @@ export default function AdminDashboardPage() {
           CodeArena
         </div>
         <div className="flex gap-6 font-mono text-xs md:text-sm uppercase tracking-wide">
-          <Link href="/admin/problems" className="hover:underline hover:text-stamp-red transition-colors">Manage Problems</Link>
+          <Link href="/admin/problems/new" className="hover:underline hover:text-stamp-red transition-colors">Manage Problems</Link>
           <div className="border border-stamp-red px-2 text-stamp-red">Admin Dashboard</div>
           <Link href="/admin/users" className="hover:underline hover:text-stamp-red transition-colors">Manage Users</Link>
           <Link href="/admin/contests" className="hover:underline hover:text-stamp-red transition-colors">Manage Contests</Link>
