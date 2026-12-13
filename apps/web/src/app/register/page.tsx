@@ -40,18 +40,22 @@ export default function RegisterPage() {
       const { data, error: signUpError } = await supabase.auth.signUp({
         email: email.trim(),
         password,
+        options: {
+          data: {
+            username: username.trim(),
+          },
+        },
       });
 
       if (signUpError) throw signUpError;
 
-      if (data.user) {
-        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-        if (data.session?.access_token) {
-          headers['Authorization'] = `Bearer ${data.session.access_token}`;
-        }
+      if (data.user && data.session?.access_token) {
         const res = await fetch('/api/profile', {
           method: 'POST',
-          headers,
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${data.session.access_token}`,
+          },
           body: JSON.stringify({ id: data.user.id, username: username.trim() }),
         });
 
