@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '../../context/AuthContext';
 import { CodeLineLogo } from './CodeLineLogo';
 
-const NAV_ITEMS = [
+const BASE_NAV_ITEMS = [
+  { href: '/', label: 'Universe' },
   { href: '/problems', label: 'Problems' },
   { href: '/contests', label: 'Contests' },
   { href: '/submissions', label: 'Submissions' },
@@ -17,12 +18,16 @@ export function GlassBackdrop() {
   return (
     <div aria-hidden="true" className="fixed inset-0 overflow-hidden pointer-events-none z-0">
       <div
-        className="glass-orb w-[44vw] h-[44vw] -top-[14vw] -left-[8vw]"
+        className="glass-orb w-[44vw] h-[44vw] -top-[12vw] -left-[8vw]"
         style={{ background: '#4f9dff' }}
       />
       <div
-        className="glass-orb w-[42vw] h-[42vw] -bottom-[18vw] -right-[10vw]"
-        style={{ background: '#ff7a4d' }}
+        className="glass-orb w-[40vw] h-[40vw] top-[28vh] left-[32vw]"
+        style={{ background: '#8b5cf6', animationDelay: '-9s' }}
+      />
+      <div
+        className="glass-orb w-[42vw] h-[42vw] -bottom-[16vw] -right-[10vw]"
+        style={{ background: '#ff7a4d', animationDelay: '-15s' }}
       />
     </div>
   );
@@ -33,30 +38,64 @@ export function GlobalNav() {
   const { user, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const isHome = pathname === '/';
-  const isActive = (href: string) =>
-    pathname === href || (href !== '/' && pathname?.startsWith(`${href}/`));
+  const navRef = useRef<HTMLElement | null>(null);
+  const linkRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
+  const [pill, setPill] = useState<{ left: number; width: number; opacity: number }>({
+    left: 0,
+    width: 0,
+    opacity: 0,
+  });
+
+  const isSignedIn = Boolean(user);
+  const navItems = useMemo(
+    () =>
+      isSignedIn
+        ? [...BASE_NAV_ITEMS, { href: '/dashboard', label: 'Dashboard' }]
+        : BASE_NAV_ITEMS,
+    [isSignedIn]
+  );
+
+  const isActive = useCallback(
+    (href: string) => {
+      if (href === '/') return pathname === '/';
+      return pathname === href || pathname?.startsWith(`${href}/`);
+    },
+    [pathname]
+  );
+
+  const updatePill = useCallback(() => {
+    const activeItem = navItems.find((item) => isActive(item.href));
+    if (!activeItem || !navRef.current) {
+      setPill((p) => (p.opacity === 0 ? p : { ...p, opacity: 0 }));
+      return;
+    }
+    const el = linkRefs.current[activeItem.href];
+    if (!el) {
+      setPill((p) => (p.opacity === 0 ? p : { ...p, opacity: 0 }));
+      return;
+    }
+    const next = {
+      left: el.offsetLeft,
+      width: el.offsetWidth,
+      opacity: 1,
+    };
+    setPill((p) =>
+      p.left === next.left && p.width === next.width && p.opacity === next.opacity ? p : next
+    );
+  }, [navItems, isActive]);
+
+  useLayoutEffect(() => {
+    updatePill();
+  }, [updatePill]);
+
+  useEffect(() => {
+    window.addEventListener('resize', updatePill);
+    return () => window.removeEventListener('resize', updatePill);
+  }, [updatePill]);
 
   return (
-    <header
-      className={
-        isHome
-          ? 'fixed top-0 left-0 right-0 z-30'
-          : 'sticky top-3.5 z-30 px-4'
-      }
-      style={
-        isHome
-          ? { background: 'linear-gradient(#f4f5fb, transparent)' }
-          : undefined
-      }
-    >
-      <div
-        className={
-          isHome
-            ? 'w-full px-[5vw] py-4 flex items-center justify-between gap-4'
-            : 'max-w-[1140px] mx-auto glass-panel px-4 py-2.5 flex items-center justify-between gap-4'
-        }
-      >
+    <header className="sticky top-3.5 z-30 px-4">
+      <div className="max-w-[1140px] mx-auto bg-white/75 backdrop-blur-2xl border border-[#1e235a]/12 border-t-white/95 shadow-[0_14px_40px_rgba(79,157,255,0.12),0_4px_16px_rgba(18,20,43,0.06)] rounded-[22px] px-4 py-2.5 flex items-center justify-between gap-4">
         <div className="flex items-center gap-4 sm:gap-6 min-w-0">
           <Link
             href="/"
@@ -66,25 +105,33 @@ export function GlobalNav() {
             <span>CodeLine</span>
           </Link>
 
-          <nav aria-label="Primary" className="hidden md:flex items-center gap-1 text-sm font-medium">
-            {isHome && (
-              <Link
-                href="/"
-                className="px-3 py-1.5 rounded-full bg-white/85 text-[#12142b] shadow-[inset_0_0_0_1px_rgba(30,35,90,0.13)]"
-              >
-                Universe
-              </Link>
-            )}
-            {NAV_ITEMS.map((item) => {
+          <nav
+            ref={navRef}
+            aria-label="Primary"
+            className="relative hidden md:flex items-center gap-1 text-sm font-medium"
+          >
+            {/* Sliding Active Pill */}
+            <span
+              aria-hidden="true"
+              className="absolute top-0 bottom-0 rounded-full bg-white/95 shadow-[0_2px_10px_rgba(18,20,43,0.08),inset_0_0_0_1px_rgba(30,35,90,0.1)] transition-all duration-200 ease-out pointer-events-none"
+              style={{
+                left: pill.left,
+                width: pill.width,
+                opacity: pill.opacity,
+              }}
+            />
+
+            {navItems.map((item) => {
               const active = isActive(item.href);
               return (
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`px-3 py-1.5 rounded-full transition-colors whitespace-nowrap ${
-                    active
-                      ? 'bg-white/90 text-[#12142b] shadow-[inset_0_0_0_1px_rgba(30,35,90,0.13)]'
-                      : 'text-[#565d7d] hover:text-[#12142b] hover:bg-white/60'
+                  ref={(el) => {
+                    linkRefs.current[item.href] = el;
+                  }}
+                  className={`relative z-[1] px-3 py-1.5 rounded-full transition-colors whitespace-nowrap ${
+                    active ? 'text-[#12142b] font-semibold' : 'text-[#565d7d] hover:text-[#12142b]'
                   }`}
                 >
                   {item.label}
@@ -98,16 +145,6 @@ export function GlobalNav() {
           <div className="hidden md:flex items-center gap-2">
             {user ? (
               <>
-                <Link
-                  href="/dashboard"
-                  className={`px-3 py-1.5 rounded-full transition-colors ${
-                    isActive('/dashboard')
-                      ? 'bg-white/90 text-[#12142b] shadow-[inset_0_0_0_1px_rgba(30,35,90,0.13)]'
-                      : 'text-[#565d7d] hover:text-[#12142b] hover:bg-white/60'
-                  }`}
-                >
-                  Dashboard
-                </Link>
                 {user.role === 'ADMIN' && (
                   <Link
                     href="/admin"
@@ -116,16 +153,10 @@ export function GlobalNav() {
                     Admin
                   </Link>
                 )}
-                <Link
-                  href="/profile"
-                  className="px-3.5 py-1.5 rounded-full bg-white/90 border border-[#1e235a]/12 text-[#12142b] hover:border-[#4f9dff] transition-colors"
-                >
-                  {user.username}
-                </Link>
                 <button
                   type="button"
                   onClick={logout}
-                  className="px-3 py-1.5 rounded-full text-[#565d7d] hover:text-[#12142b] transition-colors cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-full bg-white/80 border border-[#1e235a]/12 text-[#565d7d] hover:text-[#12142b] transition-colors cursor-pointer"
                 >
                   Sign out
                 </button>
@@ -163,19 +194,16 @@ export function GlobalNav() {
       {menuOpen && (
         <div className="md:hidden max-w-[1140px] mx-auto mt-2 p-4 glass-panel space-y-2 text-sm">
           <nav aria-label="Mobile" className="flex flex-col gap-1">
-            <Link
-              href="/"
-              onClick={() => setMenuOpen(false)}
-              className="px-3 py-2 rounded-xl text-[#12142b] hover:bg-white/70"
-            >
-              Universe
-            </Link>
-            {NAV_ITEMS.map((item) => (
+            {navItems.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
                 onClick={() => setMenuOpen(false)}
-                className="px-3 py-2 rounded-xl text-[#12142b] hover:bg-white/70"
+                className={`px-3 py-2 rounded-xl ${
+                  isActive(item.href)
+                    ? 'bg-white/90 font-semibold text-[#12142b]'
+                    : 'text-[#12142b] hover:bg-white/70'
+                }`}
               >
                 {item.label}
               </Link>
@@ -184,12 +212,11 @@ export function GlobalNav() {
           <div className="pt-2 border-t border-[#1e235a]/10 flex flex-wrap gap-2">
             {user ? (
               <>
-                <Link href="/dashboard" onClick={() => setMenuOpen(false)} className="px-3 py-1.5 rounded-full bg-white/80 border border-[#1e235a]/12 text-[#12142b]">
-                  Dashboard
-                </Link>
-                <Link href="/profile" onClick={() => setMenuOpen(false)} className="px-3 py-1.5 rounded-full bg-white/80 border border-[#1e235a]/12 text-[#12142b]">
-                  {user.username}
-                </Link>
+                {user.role === 'ADMIN' && (
+                  <Link href="/admin" onClick={() => setMenuOpen(false)} className="px-3 py-1.5 rounded-full bg-white/80 border border-[#1e235a]/12 text-[#ff7a4d]">
+                    Admin
+                  </Link>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -220,7 +247,7 @@ export function GlobalNav() {
 
 export function Footer() {
   return (
-    <footer className="relative z-10 w-full border-t border-[#1e235a]/12 bg-[#f4f5fb]/80 text-[#565d7d] py-7 px-6 mt-auto">
+    <footer className="relative z-10 w-full border-t border-[#1e235a]/12 bg-white/60 backdrop-blur-md text-[#565d7d] py-7 px-6 mt-auto">
       <div className="max-w-[1140px] mx-auto flex flex-col sm:flex-row justify-between items-center gap-3 text-sm">
         <div className="flex items-center gap-2">
           <CodeLineLogo className="w-5 h-5" />
