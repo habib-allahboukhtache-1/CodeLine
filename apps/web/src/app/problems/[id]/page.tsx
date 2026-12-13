@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, use } from 'react';
+import React, { useState, useEffect, use, useRef } from 'react';
 import Editor from '@monaco-editor/react';
 import { GlobalNav, Footer, GlassBackdrop } from '../../../components/ui/Navigation';
 import { DifficultyTag } from '../../../components/ui/DifficultyTag';
@@ -9,32 +9,40 @@ import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../context/AuthContext';
 import { useRouter } from 'next/navigation';
 
+const DEFAULT_SNIPPETS: Record<string, string> = {
+  python: '# Write your Python 3 solution here\n',
+  cpp: '#include <iostream>\nusing namespace std;\n\nint main() {\n    // Write your C++ solution here\n    return 0;\n}\n',
+  java: 'public class Main {\n    public static void main(String[] args) {\n        // Write your Java solution here\n    }\n}\n',
+  javascript: '// Write your JavaScript solution here\n',
+};
+
 export default function ProblemSolvePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { user } = useAuth();
   const router = useRouter();
 
-  const defaultSnippets: Record<string, string> = {
-    python: '# Write your Python 3 solution here\n',
-    cpp: '#include <iostream>\nusing namespace std;\n\nint main() {\n    // Write your C++ solution here\n    return 0;\n}\n',
-    java: 'public class Main {\n    public static void main(String[] args) {\n        // Write your Java solution here\n    }\n}\n',
-    javascript: '// Write your JavaScript solution here\n',
-  };
-
   const [problem, setProblem] = useState<any>(null);
   const [samples, setSamples] = useState<any[]>([]);
   const [language, setLanguage] = useState('python');
-  const [code, setCode] = useState(defaultSnippets['python']);
+  const [code, setCode] = useState(DEFAULT_SNIPPETS['python']);
   const [isRunning, setIsRunning] = useState(false);
   const [judgeStatus, setJudgeStatus] = useState<'IDLE' | 'QUEUED' | 'RUNNING' | string>('IDLE');
   const [lastSubId, setLastSubId] = useState<string | null>(null);
 
+  // Draggable split divider (percentage for left statement pane on lg+)
+  const [splitPct, setSplitPct] = useState(44);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const draggingRef = useRef(false);
+
+  const getDraftKey = (lang: string) => `codeline_draft_${id}_${lang}`;
+
   useEffect(() => {
     const savedLang = localStorage.getItem('codearena_default_lang');
-    if (savedLang && defaultSnippets[savedLang]) {
-      setLanguage(savedLang);
-      setCode(defaultSnippets[savedLang]);
-    }
+    const initialLang = savedLang && DEFAULT_SNIPPETS[savedLang] ? savedLang : 'python';
+    setLanguage(initialLang);
+
+    const savedDraft = localStorage.getItem(`codeline_draft_${id}_${initialLang}`);
+    setCode(savedDraft !== null ? savedDraft : DEFAULT_SNIPPETS[initialLang]);
 
     async function loadProblem() {
       const [{ data: p }, { data: t }] = await Promise.all([
@@ -46,6 +54,47 @@ export default function ProblemSolvePage({ params }: { params: Promise<{ id: str
     }
     loadProblem();
   }, [id]);
+
+  // Persist code draft across refreshes
+  const handleCodeChange = (val: string | undefined) => {
+    const next = val || '';
+    setCode(next);
+    try {
+      localStorage.setItem(getDraftKey(language), next);
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const handleLanguageChange = (nextLang: string) => {
+    setLanguage(nextLang);
+    try {
+      const saved = localStorage.getItem(getDraftKey(nextLang));
+      setCode(saved !== null ? saved : DEFAULT_SNIPPETS[nextLang] || '');
+    } catch {
+      setCode(DEFAULT_SNIPPETS[nextLang] || '');
+    }
+  };
+
+  // Draggable divider handlers
+  useEffect(() => {
+    const handlePointerMove = (e: PointerEvent) => {
+      if (!draggingRef.current || !containerRef.current) return;
+      const rect = containerRef.current.getBoundingClientRect();
+      const pct = ((e.clientX - rect.left) / rect.width) * 100;
+      setSplitPct(Math.max(28, Math.min(70, pct)));
+    };
+    const handlePointerUp = () => {
+      draggingRef.current = false;
+    };
+
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+    };
+  }, []);
 
   const handleSubmit = async () => {
     if (!user) {
@@ -111,9 +160,10 @@ export default function ProblemSolvePage({ params }: { params: Promise<{ id: str
       <div className="min-h-screen flex flex-col bg-[#f4f5fb] text-[#12142b]">
         <GlassBackdrop />
         <GlobalNav />
-        <div className="relative z-10 flex-grow flex items-center justify-center text-sm text-[#565d7d]">
-          Loading problem...
-        </div>
+        <main className="relative z-10 flex-grow w-full max-w-[1140px] mx-auto px-4 py-8 grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div className="lg:col-span-5 glass-solid p-7 h-[560px] animate-pulse" />
+          <div className="lg:col-span-7 glass-solid p-7 h-[560px] animate-pulse" />
+        </main>
       </div>
     );
   }
@@ -127,10 +177,16 @@ export default function ProblemSolvePage({ params }: { params: Promise<{ id: str
       <GlassBackdrop />
       <GlobalNav />
 
-      <main className="relative z-10 flex-grow w-full max-w-[1140px] mx-auto px-4 py-8 animate-glass-up">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+      <main className="relative z-10 flex-grow w-full max-w-[1220px] mx-auto px-4 py-8 animate-glass-up">
+        <div
+          ref={containerRef}
+          className="flex flex-col lg:flex-row items-stretch gap-4 lg:gap-0"
+        >
           {/* Left: Nearly solid problem statement with thin scrollbar */}
-          <div className="lg:col-span-5 glass-solid thin-scroll p-6 sm:p-7 flex flex-col justify-between gap-6 max-h-[82vh] overflow-y-auto">
+          <div
+            className="split-left glass-solid thin-scroll p-6 sm:p-7 flex flex-col justify-between gap-6 lg:max-h-[82vh] overflow-y-auto w-full lg:shrink-0"
+          >
+            <style>{`@media (min-width: 1024px) { .split-left { width: ${splitPct}%; } }`}</style>
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-3 flex-wrap">
                 <DifficultyTag difficulty={diffLabel} />
@@ -195,16 +251,26 @@ export default function ProblemSolvePage({ params }: { params: Promise<{ id: str
             </div>
           </div>
 
+          {/* Draggable Divider (Desktop) */}
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize problem statement and editor"
+            onPointerDown={() => {
+              draggingRef.current = true;
+            }}
+            className="hidden lg:flex w-4 shrink-0 items-center justify-center cursor-col-resize group select-none"
+          >
+            <span className="w-1 h-14 rounded-full bg-[#1e235a]/18 group-hover:bg-[#4f9dff] transition-colors" />
+          </div>
+
           {/* Right: Solid dark code editor inside glass container */}
-          <div className="lg:col-span-7 glass-solid overflow-hidden flex flex-col min-h-[560px]">
-            <div className="px-5 py-3.5 border-b border-[#1e235a]/12 flex items-center justify-between gap-3 bg-white/90">
+          <div className="glass-solid overflow-hidden flex flex-col min-h-[560px] w-full flex-1">
+            <div className="px-5 py-3.5 border-b border-[#1e235a]/12 flex items-center justify-between gap-3 bg-white/95">
               <span className="text-sm font-semibold text-[#12142b]">Solution Editor</span>
               <select
                 value={language}
-                onChange={(e) => {
-                  setLanguage(e.target.value);
-                  setCode(defaultSnippets[e.target.value] || '');
-                }}
+                onChange={(e) => handleLanguageChange(e.target.value)}
                 aria-label="Select programming language"
                 className="px-3 py-1.5 rounded-xl bg-white border border-[#1e235a]/14 text-sm font-medium text-[#12142b] focus:outline-none focus:ring-2 focus:ring-[#4f9dff]"
               >
@@ -221,7 +287,7 @@ export default function ProblemSolvePage({ params }: { params: Promise<{ id: str
                 language={language}
                 theme="vs-dark"
                 value={code}
-                onChange={(val) => setCode(val || '')}
+                onChange={handleCodeChange}
                 options={{
                   minimap: { enabled: false },
                   fontSize: 14,
@@ -241,6 +307,16 @@ export default function ProblemSolvePage({ params }: { params: Promise<{ id: str
                   </span>
                 ) : judgeStatus !== 'IDLE' ? (
                   <div className="flex items-center gap-2.5 animate-verdict-pop">
+                    {judgeStatus === 'ACCEPTED' && (
+                      <svg
+                        viewBox="0 0 24 24"
+                        className="w-5 h-5 text-[#2fbf82] animate-star-burst shrink-0"
+                        fill="currentColor"
+                        aria-hidden="true"
+                      >
+                        <path d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z" />
+                      </svg>
+                    )}
                     <span
                       className={`px-3.5 py-1 rounded-full border text-xs font-bold uppercase tracking-wide ${
                         judgeStatus === 'ACCEPTED'
@@ -267,7 +343,7 @@ export default function ProblemSolvePage({ params }: { params: Promise<{ id: str
                 type="button"
                 onClick={handleSubmit}
                 disabled={isRunning}
-                className="w-full sm:w-auto px-7 py-2.5 rounded-[14px] bg-[#12142b] text-[#f4f5fb] text-sm font-semibold hover:opacity-90 transition-opacity disabled:opacity-50 cursor-pointer"
+                className="btn-press w-full sm:w-auto px-7 py-2.5 rounded-[14px] bg-[#12142b] text-[#f4f5fb] text-sm font-semibold hover:opacity-90 transition-opacity disabled:opacity-50 cursor-pointer"
               >
                 {isRunning ? 'Judging...' : 'Submit Code'}
               </button>

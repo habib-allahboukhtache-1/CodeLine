@@ -160,6 +160,33 @@
   animation: verdict-pop 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@keyframes star-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.4) rotate(-20deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.25) rotate(8deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+.animate-star-burst {
+  animation: star-burst 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.btn-press {
+  transition: transform 120ms ease, opacity 150ms ease;
+}
+
+.btn-press:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .universe-rv {
     opacity: 1 !important;
@@ -170,8 +197,15 @@
   .universe-hint,
   .animate-glass-up,
   .animate-verdict-pop,
+  .animate-star-burst,
   .glass-orb {
     animation: none !important;
+  }
+
+  .btn-press,
+  .btn-press:active {
+    transition: none !important;
+    transform: none !important;
   }
 }
 
