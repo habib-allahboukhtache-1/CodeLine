@@ -7,7 +7,7 @@ import { useAuth } from '../../context/AuthContext';
 import { CodeLineLogo } from './CodeLineLogo';
 
 const BASE_NAV_ITEMS = [
-  { href: '/', label: 'Universe' },
+  { href: '/', label: 'Home' },
   { href: '/problems', label: 'Problems' },
   { href: '/contests', label: 'Contests' },
   { href: '/submissions', label: 'Submissions' },
@@ -22,8 +22,8 @@ export function GlassBackdrop() {
         style={{ background: '#4f9dff' }}
       />
       <div
-        className="glass-orb w-[40vw] h-[40vw] top-[28vh] left-[32vw]"
-        style={{ background: '#8b5cf6', animationDelay: '-9s' }}
+        className="glass-orb w-[36vw] h-[36vw] top-[30vh] left-[34vw]"
+        style={{ background: '#8b5cf6', opacity: 0.14, animationDelay: '-9s' }}
       />
       <div
         className="glass-orb w-[42vw] h-[42vw] -bottom-[16vw] -right-[10vw]"
