@@ -21,6 +21,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
     }
 
+    const authHeader = request.headers.get('authorization');
+    if (!authHeader?.startsWith('Bearer ')) {
+      return NextResponse.json({ error: 'Unauthorized: missing session token' }, { status: 401 });
+    }
+
     const { id, username } = await request.json();
 
     if (typeof id !== 'string' || typeof username !== 'string') {
@@ -40,24 +45,10 @@ export async function POST(request: Request) {
       process.env.SUPABASE_SERVICE_ROLE_KEY!
     );
 
-    // If a Bearer token is supplied, verify it matches the target user id.
-    // Otherwise, verify the auth.users record exists, was just created (< 5 min), and has no profile yet.
-    const authHeader = request.headers.get('authorization');
-    if (authHeader?.startsWith('Bearer ')) {
-      const token = authHeader.slice(7);
-      const { data: authData, error: authErr } = await supabaseAdmin.auth.getUser(token);
-      if (authErr || !authData.user || authData.user.id !== id) {
-        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-      }
-    } else {
-      const { data: userData, error: userErr } = await supabaseAdmin.auth.admin.getUserById(id);
-      if (userErr || !userData.user) {
-        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-      }
-      const createdAtMs = new Date(userData.user.created_at).getTime();
-      if (Date.now() - createdAtMs > 5 * 60 * 1000) {
-        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-      }
+    const token = authHeader.slice(7);
+    const { data: authData, error: authErr } = await supabaseAdmin.auth.getUser(token);
+    if (authErr || !authData.user || authData.user.id !== id) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     const { error } = await supabaseAdmin.from('profiles').insert({
