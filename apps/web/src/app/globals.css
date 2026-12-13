@@ -20,20 +20,30 @@
   --cl-bg: #f4f5fb;
   --cl-ink: #12142b;
   --cl-mut: #565d7d;
-  --cl-glass: rgba(255, 255, 255, 0.72);
-  --cl-glass-strong: rgba(255, 255, 255, 0.92);
+  --cl-glass: rgba(255, 255, 255, 0.54);
+  --cl-glass-strong: rgba(255, 255, 255, 0.94);
   --cl-bd: rgba(30, 35, 90, 0.12);
-  --cl-hi: rgba(255, 255, 255, 0.95);
+  --cl-hi: rgba(255, 255, 255, 0.96);
   --cl-blue: #4f9dff;
   --cl-orange: #ff7a4d;
+  --cl-violet: #8b5cf6;
 }
 
 .universe-scope {
   --u-bg: #f4f5fb;
   --u-ink: #12142b;
   --u-mut: #565d7d;
-  --u-card: rgba(255, 255, 255, 0.88);
+  --u-card: rgba(255, 255, 255, 0.56);
   --u-bd: rgba(30, 35, 90, 0.13);
+}
+
+@keyframes orb-drift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(4vw, 3vh, 0) scale(1.08);
+  }
 }
 
 @layer utilities {
@@ -41,9 +51,11 @@
     background: var(--cl-glass);
     border: 1px solid var(--cl-bd);
     border-top-color: var(--cl-hi);
-    backdrop-filter: blur(22px) saturate(150%);
-    -webkit-backdrop-filter: blur(22px) saturate(150%);
-    box-shadow: 0 18px 50px rgba(18, 20, 43, 0.08);
+    backdrop-filter: blur(26px) saturate(165%);
+    -webkit-backdrop-filter: blur(26px) saturate(165%);
+    box-shadow:
+      0 18px 48px rgba(79, 157, 255, 0.12),
+      0 8px 24px rgba(18, 20, 43, 0.06);
     border-radius: 22px;
   }
 
@@ -51,26 +63,52 @@
     background: var(--cl-glass-strong);
     border: 1px solid var(--cl-bd);
     border-top-color: var(--cl-hi);
-    backdrop-filter: blur(18px) saturate(140%);
-    -webkit-backdrop-filter: blur(18px) saturate(140%);
-    box-shadow: 0 14px 40px rgba(18, 20, 43, 0.07);
+    backdrop-filter: blur(20px) saturate(140%);
+    -webkit-backdrop-filter: blur(20px) saturate(140%);
+    box-shadow:
+      0 16px 42px rgba(79, 157, 255, 0.09),
+      0 6px 20px rgba(18, 20, 43, 0.05);
     border-radius: 22px;
   }
 
   .glass-orb {
     position: fixed;
     border-radius: 9999px;
-    filter: blur(110px);
-    opacity: 0.28;
+    filter: blur(105px);
+    opacity: 0.34;
     pointer-events: none;
     z-index: 0;
+    animation: orb-drift 22s ease-in-out infinite alternate;
+  }
+
+  .thin-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(30, 35, 90, 0.24) transparent;
+  }
+
+  .thin-scroll::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  .thin-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .thin-scroll::-webkit-scrollbar-thumb {
+    background-color: rgba(30, 35, 90, 0.22);
+    border-radius: 9999px;
+  }
+
+  .thin-scroll::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(30, 35, 90, 0.38);
   }
 }
 
 .universe-rv {
   opacity: 0;
-  transform: translateY(36px);
-  transition: opacity 0.7s ease, transform 0.7s ease;
+  transform: translateY(28px);
+  transition: opacity 0.6s ease, transform 0.6s ease;
 }
 
 .universe-rv.in {
@@ -91,7 +129,7 @@
 @keyframes glass-up {
   from {
     opacity: 0;
-    transform: translateY(12px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -103,6 +141,25 @@
   animation: glass-up 0.35s ease both;
 }
 
+@keyframes verdict-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-verdict-pop {
+  animation: verdict-pop 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .universe-rv {
     opacity: 1 !important;
@@ -111,7 +168,9 @@
   }
 
   .universe-hint,
-  .animate-glass-up {
+  .animate-glass-up,
+  .animate-verdict-pop,
+  .glass-orb {
     animation: none !important;
   }
 }
