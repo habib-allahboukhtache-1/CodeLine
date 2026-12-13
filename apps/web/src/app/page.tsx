@@ -2,8 +2,10 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { GlobalNav, Footer } from '../components/ui/Navigation';
+import { GlobalNav, Footer, GlassBackdrop } from '../components/ui/Navigation';
 import { UniverseCanvas, UniverseStar, UNIVERSE_TOPICS } from '../components/ui/UniverseCanvas';
+import { TiltGlassCard } from '../components/ui/TiltGlassCard';
+import { CountUpNumber } from '../components/ui/CountUpNumber';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 
@@ -140,10 +142,12 @@ export default function LandingPage() {
   const [typedCode, setTypedCode] = useState('');
   const [passedCount, setPassedCount] = useState(0);
   const [verdictOn, setVerdictOn] = useState(false);
+  const [topicsLit, setTopicsLit] = useState(false);
   const [stepsLit, setStepsLit] = useState(false);
 
   const judgeTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const judgeStartedRef = useRef(false);
+  const topicsSectionRef = useRef<HTMLElement | null>(null);
   const judgeSectionRef = useRef<HTMLElement | null>(null);
   const stepsSectionRef = useRef<HTMLElement | null>(null);
 
@@ -258,6 +262,9 @@ export default function LandingPage() {
         for (const entry of entries) {
           if (entry.isIntersecting) {
             entry.target.classList.add('in');
+            if (entry.target === topicsSectionRef.current) {
+              setTopicsLit(true);
+            }
             if (!judgeStartedRef.current && entry.target === judgeSectionRef.current) {
               judgeStartedRef.current = true;
               runJudgeDemo();
@@ -306,7 +313,8 @@ export default function LandingPage() {
     nowMs <= new Date(nextContest.end_time).getTime();
 
   return (
-    <div className="universe-scope relative min-h-screen flex flex-col bg-[var(--u-bg)] text-[var(--u-ink)] font-sans transition-colors duration-300">
+    <div className="universe-scope relative min-h-screen flex flex-col bg-[var(--u-bg)] text-[var(--u-ink)] font-sans">
+      <GlassBackdrop />
       {/* Faint background starfield behind the whole page */}
       <svg
         aria-hidden="true"
@@ -329,7 +337,7 @@ export default function LandingPage() {
 
       <main className="relative z-[1] flex-grow">
         {/* HERO STAGE */}
-        <header className="relative h-screen min-h-[600px] overflow-hidden">
+        <header className="relative h-[calc(100vh-76px)] min-h-[580px] overflow-hidden">
           <UniverseCanvas
             stars={stars}
             selectedId={selectedStarId}
@@ -432,7 +440,7 @@ export default function LandingPage() {
         </header>
 
         {/* SECTION 1: Four Constellations with mini SVG constellation inside each card */}
-        <section className="universe-rv max-w-[1100px] mx-auto px-6 py-12">
+        <section ref={topicsSectionRef} className="universe-rv max-w-[1100px] mx-auto px-6 py-12">
           <h2 className="text-[clamp(28px,4vw,44px)] font-bold leading-[1.1] tracking-[-0.03em] mb-2">
             Four constellations.
             <br />
@@ -454,10 +462,12 @@ export default function LandingPage() {
                 return { x, y, solved: st.solved };
               });
 
+              const polyPoints = miniPts.map((pt) => `${pt.x},${pt.y}`).join(' ');
+
               return (
-                <div
+                <TiltGlassCard
                   key={topic.id}
-                  className="bg-[var(--u-card)] border border-[var(--u-bd)] rounded-[20px] p-5 transition-transform duration-200 hover:-translate-y-1.5 flex flex-col justify-between"
+                  className="glass-panel p-5 flex flex-col justify-between"
                 >
                   <div>
                     <div className="flex items-center justify-between mb-3">
@@ -467,36 +477,48 @@ export default function LandingPage() {
                         aria-hidden="true"
                       />
                       <span className="font-mono text-xs text-[var(--u-mut)]">
-                        {litCount}/{topicStars.length}
+                        <CountUpNumber value={litCount} />/{topicStars.length}
                       </span>
                     </div>
 
                     {/* Mini Constellation Drawing */}
                     <svg viewBox="0 0 180 64" className="w-full h-14 mb-2" aria-hidden="true">
-                      {miniPts.map((pt, idx) =>
-                        idx > 0 ? (
-                          <line
-                            key={`l-${idx}`}
-                            x1={miniPts[idx - 1].x}
-                            y1={miniPts[idx - 1].y}
-                            x2={pt.x}
-                            y2={pt.y}
-                            stroke={topic.color}
-                            strokeWidth="1.5"
-                            strokeOpacity="0.45"
-                          />
-                        ) : null
+                      {miniPts.length > 1 && (
+                        <polyline
+                          points={polyPoints}
+                          fill="none"
+                          stroke={topic.color}
+                          strokeWidth="1.8"
+                          strokeOpacity="0.65"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          style={{
+                            strokeDasharray: 260,
+                            strokeDashoffset: topicsLit ? 0 : 260,
+                            transition: 'stroke-dashoffset 700ms cubic-bezier(0.22, 1, 0.36, 1)',
+                          }}
+                        />
                       )}
                       {miniPts.map((pt, idx) => (
-                        <circle
-                          key={`c-${idx}`}
-                          cx={pt.x}
-                          cy={pt.y}
-                          r={pt.solved ? 4.5 : 3.5}
-                          fill={pt.solved ? '#ffffff' : 'transparent'}
-                          stroke={topic.color}
-                          strokeWidth="2"
-                        />
+                        <g key={`c-${idx}`}>
+                          {pt.solved && (
+                            <circle
+                              cx={pt.x}
+                              cy={pt.y}
+                              r={9}
+                              fill={topic.color}
+                              opacity={0.28}
+                            />
+                          )}
+                          <circle
+                            cx={pt.x}
+                            cy={pt.y}
+                            r={pt.solved ? 4.5 : 3.5}
+                            fill={pt.solved ? '#ffffff' : 'transparent'}
+                            stroke={topic.color}
+                            strokeWidth="2"
+                          />
+                        </g>
                       ))}
                     </svg>
 
@@ -512,7 +534,7 @@ export default function LandingPage() {
                       style={{ width: `${pct}%`, backgroundColor: topic.color }}
                     />
                   </div>
-                </div>
+                </TiltGlassCard>
               );
             })}
           </div>
@@ -654,16 +676,13 @@ export default function LandingPage() {
               { num: '02', title: 'Code', desc: 'Solve it in the editor and submit.', color: '#ff7a4d' },
               { num: '03', title: 'Ignite', desc: 'Pass every test and your star lights up.', color: '#35d39a' },
             ].map((step) => (
-              <div
-                key={step.num}
-                className="bg-[var(--u-card)] border border-[var(--u-bd)] rounded-[20px] p-6 transition-transform duration-200 hover:-translate-y-1.5"
-              >
+              <TiltGlassCard key={step.num} className="glass-panel p-6">
                 <div className="font-mono text-[40px] font-bold" style={{ color: step.color }}>
                   {step.num}
                 </div>
                 <h3 className="text-lg font-bold mt-2 mb-1">{step.title}</h3>
                 <p className="text-[var(--u-mut)] text-sm">{step.desc}</p>
-              </div>
+              </TiltGlassCard>
             ))}
           </div>
         </section>

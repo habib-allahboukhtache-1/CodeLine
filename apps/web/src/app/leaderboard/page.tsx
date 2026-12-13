@@ -90,8 +90,12 @@ export default function LeaderboardPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#1e235a]/10 text-sm">
-                  {rankings.map((user) => (
-                    <tr key={user.id} className="hover:bg-[#4f9dff]/8 transition-colors">
+                  {rankings.map((user, idx) => (
+                    <tr
+                      key={user.id}
+                      style={{ animationDelay: `${idx * 25}ms` }}
+                      className="animate-glass-up hover:bg-[#4f9dff]/8 transition-colors"
+                    >
                       <td className="py-4 px-5 font-mono font-bold">
                         <span
                           className="inline-flex items-center justify-center w-7 h-7 rounded-full text-xs"

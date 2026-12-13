@@ -161,8 +161,12 @@ export default function MySubmissionsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#1e235a]/10 text-sm">
-                  {submissions.map((sub) => (
-                    <tr key={sub.id} className="hover:bg-[#4f9dff]/8 transition-colors">
+                  {submissions.map((sub, idx) => (
+                    <tr
+                      key={sub.id}
+                      style={{ animationDelay: `${idx * 25}ms` }}
+                      className="animate-glass-up hover:bg-[#4f9dff]/8 transition-colors"
+                    >
                       <td className="py-4 px-5 text-xs font-mono text-[#565d7d] whitespace-nowrap">
                         {new Date(sub.created_at).toLocaleString()}
                       </td>

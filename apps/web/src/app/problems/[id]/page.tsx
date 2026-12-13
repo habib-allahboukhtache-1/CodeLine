@@ -26,6 +26,8 @@ export default function ProblemSolvePage({ params }: { params: Promise<{ id: str
   const [language, setLanguage] = useState('python');
   const [code, setCode] = useState(defaultSnippets['python']);
   const [isRunning, setIsRunning] = useState(false);
+  const [judgeStatus, setJudgeStatus] = useState<'IDLE' | 'QUEUED' | 'RUNNING' | string>('IDLE');
+  const [lastSubId, setLastSubId] = useState<string | null>(null);
 
   useEffect(() => {
     const savedLang = localStorage.getItem('codearena_default_lang');
@@ -57,6 +59,8 @@ export default function ProblemSolvePage({ params }: { params: Promise<{ id: str
     }
 
     setIsRunning(true);
+    setJudgeStatus('QUEUED');
+    setLastSubId(null);
     try {
       const { data, error } = await supabase
         .from('submissions')
@@ -73,6 +77,7 @@ export default function ProblemSolvePage({ params }: { params: Promise<{ id: str
       if (error) throw error;
 
       const submission = data;
+      setLastSubId(submission.id);
 
       const channel = supabase
         .channel(`submission_${submission.id}`)
@@ -86,10 +91,10 @@ export default function ProblemSolvePage({ params }: { params: Promise<{ id: str
           },
           (payload) => {
             const status = payload.new.status;
+            setJudgeStatus(status);
             if (status !== 'QUEUED' && status !== 'RUNNING') {
               setIsRunning(false);
               supabase.removeChannel(channel);
-              router.push(`/submissions/${submission.id}`);
             }
           }
         )
@@ -97,6 +102,7 @@ export default function ProblemSolvePage({ params }: { params: Promise<{ id: str
     } catch (err: any) {
       alert(err.message);
       setIsRunning(false);
+      setJudgeStatus('IDLE');
     }
   };
 
@@ -123,8 +129,8 @@ export default function ProblemSolvePage({ params }: { params: Promise<{ id: str
 
       <main className="relative z-10 flex-grow w-full max-w-[1140px] mx-auto px-4 py-8 animate-glass-up">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-          {/* Left: Nearly solid problem statement */}
-          <div className="lg:col-span-5 glass-solid p-6 sm:p-7 flex flex-col justify-between gap-6 max-h-[82vh] overflow-y-auto">
+          {/* Left: Nearly solid problem statement with thin scrollbar */}
+          <div className="lg:col-span-5 glass-solid thin-scroll p-6 sm:p-7 flex flex-col justify-between gap-6 max-h-[82vh] overflow-y-auto">
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-3 flex-wrap">
                 <DifficultyTag difficulty={diffLabel} />
@@ -226,7 +232,37 @@ export default function ProblemSolvePage({ params }: { params: Promise<{ id: str
               />
             </div>
 
-            <div className="p-4 border-t border-[#1e235a]/12 bg-white/90 flex items-center justify-end gap-3">
+            <div className="p-4 border-t border-[#1e235a]/12 bg-white/95 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                {judgeStatus === 'QUEUED' || judgeStatus === 'RUNNING' ? (
+                  <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#d89b1d]/12 border border-[#d89b1d]/40 text-[#a36f09] text-xs font-semibold">
+                    <span className="w-2 h-2 rounded-full bg-[#d89b1d] animate-pulse" />
+                    {judgeStatus === 'QUEUED' ? 'Queued for judge...' : 'Running test cases...'}
+                  </span>
+                ) : judgeStatus !== 'IDLE' ? (
+                  <div className="flex items-center gap-2.5 animate-verdict-pop">
+                    <span
+                      className={`px-3.5 py-1 rounded-full border text-xs font-bold uppercase tracking-wide ${
+                        judgeStatus === 'ACCEPTED'
+                          ? 'text-[#1c8f60] border-[#2fbf82]/50 bg-[#2fbf82]/12'
+                          : 'text-[#c94145] border-[#f0686b]/50 bg-[#f0686b]/12'
+                      }`}
+                    >
+                      {judgeStatus.replace(/_/g, ' ')}
+                    </span>
+                    {lastSubId && (
+                      <button
+                        type="button"
+                        onClick={() => router.push(`/submissions/${lastSubId}`)}
+                        className="text-xs font-semibold text-[#4f9dff] hover:underline cursor-pointer"
+                      >
+                        Details →
+                      </button>
+                    )}
+                  </div>
+                ) : null}
+              </div>
+
               <button
                 type="button"
                 onClick={handleSubmit}
