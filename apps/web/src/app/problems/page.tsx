@@ -238,11 +238,12 @@ export default function ProblemSetPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#1e235a]/10 text-sm">
-                  {paginatedProblems.map((prob) => (
+                  {paginatedProblems.map((prob, idx) => (
                     <tr
                       key={prob.id}
                       onClick={() => router.push(`/problems/${prob.id}`)}
-                      className="hover:bg-[#4f9dff]/8 transition-colors cursor-pointer"
+                      style={{ animationDelay: `${idx * 25}ms` }}
+                      className="animate-glass-up hover:bg-[#4f9dff]/8 transition-colors cursor-pointer"
                     >
                       <td className="py-4 px-5 font-semibold text-[#12142b]">
                         <Link href={`/problems/${prob.id}`} onClick={(e) => e.stopPropagation()} className="hover:text-[#4f9dff]">
