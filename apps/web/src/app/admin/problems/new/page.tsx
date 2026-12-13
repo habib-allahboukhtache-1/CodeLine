@@ -5,10 +5,11 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { TornEdge } from '../../../../components/ui/TornEdge';
 import { supabase } from '../../../../lib/supabase';
-import { randomUUID } from 'crypto';
+import { useAuth } from '../../../../context/AuthContext';
 
 export default function CreateProblemPage() {
   const router = useRouter();
+  const { user, loading } = useAuth();
   
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -30,6 +31,7 @@ export default function CreateProblemPage() {
   };
 
   const handleSave = async () => {
+    if (!user || user.role !== 'ADMIN') return;
     const { data: prob, error: probErr } = await supabase.from('problems').insert({
       title,
       description,
@@ -60,6 +62,25 @@ export default function CreateProblemPage() {
 
     router.push('/admin');
   };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#f4f5fb] text-[#12142b] text-sm">
+        Checking permissions...
+      </div>
+    );
+  }
+
+  if (!user || user.role !== 'ADMIN') {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#f4f5fb] text-[#12142b] gap-3 px-4">
+        <h1 className="text-2xl font-bold">Admin access required</h1>
+        <Link href="/dashboard" className="text-sm font-semibold text-[#4f9dff] hover:underline">
+          Back to Dashboard →
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col relative bg-[#e2e8e4] bg-graph-paper overflow-hidden text-ink-black font-sans pb-32">
