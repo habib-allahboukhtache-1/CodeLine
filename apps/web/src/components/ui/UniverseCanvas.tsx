@@ -241,13 +241,18 @@ export function UniverseCanvas({
           }
         }
 
-        // Small topic name beside constellation center
+        // Topic name positioned clear of the constellation's edges (above highest star)
         const [cx, cy] = project(topic.center);
-        ctx.globalAlpha = on ? 0.85 : 0.2;
-        ctx.fillStyle = topic.color;
-        ctx.font = '600 11px Inter, system-ui, sans-serif';
+        const minY = indices.length > 0 ? Math.min(...indices.map((idx) => projected[idx][1])) : cy;
+        const avgX =
+          indices.length > 0
+            ? indices.reduce((sum, idx) => sum + projected[idx][0], 0) / indices.length
+            : cx;
+        ctx.globalAlpha = on ? 0.92 : 0.28;
+        ctx.fillStyle = isLight ? '#12142b' : '#f2f4ff';
+        ctx.font = '700 11px Inter, system-ui, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(topic.name.toUpperCase(), cx, cy - 28);
+        ctx.fillText(topic.name.toUpperCase(), avgX, Math.max(24, minY - 26));
       });
 
       // Problem stars
