@@ -16,8 +16,9 @@ if (!supabaseUrl || !supabaseServiceKey) {
 
 const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-export async function startPoller() {
-  logger.info('Judge Worker started and polling Supabase for queued submissions...');
+export async function startPoller(options: { once?: boolean } = {}) {
+  const { once = false } = options;
+  logger.info('Judge Worker started and polling Supabase for queued submissions...', { once });
 
   while (true) {
     try {
@@ -26,11 +27,16 @@ export async function startPoller() {
 
       if (claimError) {
         logger.error('Error claiming submission', { error: claimError.message });
+        if (once) return;
         await sleep(2000);
         continue;
       }
 
       if (!submissions || submissions.length === 0) {
+        if (once) {
+          logger.info('No queued submissions remaining; exiting drain mode');
+          return;
+        }
         // No queued submissions, wait before polling again
         await sleep(1000);
         continue;
