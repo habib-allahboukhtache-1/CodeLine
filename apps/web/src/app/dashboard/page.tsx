@@ -4,6 +4,8 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { GlobalNav, Footer, GlassBackdrop } from '../../components/ui/Navigation';
 import { DifficultyTag } from '../../components/ui/DifficultyTag';
+import { TiltGlassCard } from '../../components/ui/TiltGlassCard';
+import { CountUpNumber } from '../../components/ui/CountUpNumber';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
 
@@ -152,18 +154,22 @@ export default function DashboardPage() {
           <>
             {/* Top 3 Stat Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="glass-panel p-6">
+              <TiltGlassCard className="glass-panel p-6">
                 <p className="text-sm text-[#565d7d]">Solved</p>
-                <p className="text-4xl font-bold mt-1 font-mono">{solvedCount}</p>
-              </div>
-              <div className="glass-panel p-6">
+                <p className="text-4xl font-bold mt-1 font-mono">
+                  <CountUpNumber value={solvedCount} />
+                </p>
+              </TiltGlassCard>
+              <TiltGlassCard className="glass-panel p-6">
                 <p className="text-sm text-[#565d7d]">Acceptance</p>
-                <p className="text-4xl font-bold mt-1 font-mono">{acceptanceRate}</p>
-              </div>
-              <div className="glass-panel p-6">
+                <p className="text-4xl font-bold mt-1 font-mono">
+                  <CountUpNumber value={parseFloat(acceptanceRate) || 0} decimals={1} suffix="%" />
+                </p>
+              </TiltGlassCard>
+              <TiltGlassCard className="glass-panel p-6">
                 <p className="text-sm text-[#565d7d]">Rank</p>
                 <p className="text-4xl font-bold mt-1 font-mono">{rank}</p>
-              </div>
+              </TiltGlassCard>
             </div>
 
             {/* Difficulty Breakdown */}
@@ -173,7 +179,7 @@ export default function DashboardPage() {
                 { label: 'Medium' as const, data: diffStats.medium, barColor: '#d89b1d' },
                 { label: 'Hard' as const, data: diffStats.hard, barColor: '#f0686b' },
               ].map((item) => (
-                <div key={item.label} className="glass-panel p-6 space-y-3">
+                <TiltGlassCard key={item.label} className="glass-panel p-6 space-y-3">
                   <DifficultyTag difficulty={item.label} />
                   <div className="h-2 rounded-full bg-[#1e235a]/10 overflow-hidden">
                     <div
@@ -187,7 +193,7 @@ export default function DashboardPage() {
                   <p className="text-sm text-[#565d7d]">
                     {item.data.solved} solved · {item.data.accepted} accepted
                   </p>
-                </div>
+                </TiltGlassCard>
               ))}
             </div>
 
