@@ -23,21 +23,6 @@ const SAMPLE_CASES = [
   'nums [3,3], target 6',
 ];
 
-const FALLBACK_STARS_RAW: Array<[string, number, 'Easy' | 'Medium' | 'Hard']> = [
-  ['Palindrome Number', 0, 'Easy'],
-  ['Add Two Numbers', 0, 'Medium'],
-  ['Digits', 0, 'Hard'],
-  ['Product transformation', 0, 'Hard'],
-  ['Casinos and travel', 1, 'Hard'],
-  ['Bob and stages', 1, 'Hard'],
-  ['Neural Network country', 1, 'Hard'],
-  ['Dating', 2, 'Hard'],
-  ['Exploration plan', 2, 'Hard'],
-  ['Two Sum', 3, 'Easy'],
-  ['Long Beautiful Integer', 3, 'Medium'],
-  ['Property', 3, 'Hard'],
-];
-
 const BG_STARS = Array.from({ length: 70 }, (_, i) => ({
   cx: ((i * 137.5) % 100).toFixed(2),
   cy: ((i * 73.1 + 11) % 100).toFixed(2),
@@ -118,18 +103,7 @@ function renderHighlightedPython(code: string) {
 export default function LandingPage() {
   const { user } = useAuth();
   const lightMode = true;
-  const [stars, setStars] = useState<UniverseStar[]>(() =>
-    buildStarCoords(
-      FALLBACK_STARS_RAW.map(([title, topicIndex, difficulty], idx) => ({
-        id: `demo-${idx}`,
-        title,
-        topicIndex,
-        difficulty,
-        solved: false,
-        solves: 0,
-      }))
-    )
-  );
+  const [stars, setStars] = useState<UniverseStar[]>([]);
   const [selectedStarId, setSelectedStarId] = useState<string | null>(null);
   const [focusedTopic, setFocusedTopic] = useState<number>(-1);
   const [flyToStarId, setFlyToStarId] = useState<string | null>(null);
@@ -300,13 +274,6 @@ export default function LandingPage() {
     setSelectedStarId(nextStar.id);
   };
 
-  const toggleDemoSolved = () => {
-    if (!selectedStar) return;
-    setStars((prev) =>
-      prev.map((s) => (s.id === selectedStar.id ? { ...s, solved: !s.solved } : s))
-    );
-  };
-
   const isContestLive =
     nextContest &&
     nowMs >= new Date(nextContest.start_time).getTime() &&
@@ -414,21 +381,12 @@ export default function LandingPage() {
                   {selectedStar.title}
                 </h3>
                 <div className="flex flex-wrap gap-2">
-                  {!selectedStar.id.startsWith('demo-') ? (
-                    <Link
-                      href={`/problems/${selectedStar.id}`}
-                      className="px-4 py-2 rounded-full bg-[var(--u-ink)] text-[var(--u-bg)] text-sm font-semibold hover:opacity-90 transition-opacity"
-                    >
-                      {selectedStar.solved ? 'Review →' : 'Solve →'}
-                    </Link>
-                  ) : null}
-                  <button
-                    type="button"
-                    onClick={toggleDemoSolved}
-                    className="px-4 py-2 rounded-full border border-[var(--u-bd)] text-[var(--u-ink)] text-sm hover:bg-white/5 cursor-pointer"
+                  <Link
+                    href={`/problems/${selectedStar.id}`}
+                    className="px-4 py-2 rounded-full bg-[var(--u-ink)] text-[var(--u-bg)] text-sm font-semibold hover:opacity-90 transition-opacity"
                   >
-                    {selectedStar.solved ? 'Solved ✓' : 'Demo: mark solved'}
-                  </button>
+                    {selectedStar.solved ? 'Review →' : 'Solve →'}
+                  </Link>
                 </div>
               </>
             )}
