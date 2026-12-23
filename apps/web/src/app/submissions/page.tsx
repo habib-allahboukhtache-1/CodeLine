@@ -5,6 +5,11 @@ import Link from 'next/link';
 import { GlobalNav, Footer, GlassBackdrop } from '../../components/ui/Navigation';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
+import type { Submission } from '../../lib/types';
+
+type SubmissionRow = Pick<Submission, 'id' | 'created_at' | 'language' | 'status' | 'runtime_ms' | 'memory_kb'> & {
+  problems?: { title: string } | null;
+};
 
 const VERDICT_FILTERS = ['All', 'Accepted', 'Wrong Answer', 'TLE', 'Runtime Error', 'Pending'];
 const LANG_FILTERS = ['All', 'Python 3', 'C++', 'Java', 'JavaScript'];
@@ -19,7 +24,7 @@ export default function MySubmissionsPage() {
   const { user, loading: authLoading } = useAuth();
   const [activeVerdict, setActiveVerdict] = useState('All');
   const [activeLang, setActiveLang] = useState('All');
-  const [submissions, setSubmissions] = useState<any[]>([]);
+  const [submissions, setSubmissions] = useState<SubmissionRow[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
