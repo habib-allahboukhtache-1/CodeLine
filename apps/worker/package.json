@@ -3,7 +3,9 @@
   "version": "1.0.0",
   "scripts": {
     "start": "node dist/index.js",
-    "build": "tsc"
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test:judge": "ts-node test/standalone-runner.ts"
   },
   "devDependencies": {
     "@types/node": "^20.19.43",
