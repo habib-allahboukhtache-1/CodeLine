@@ -20,3 +20,12 @@ export function createScopedClient(authHeader: string) {
     },
   });
 }
+
+// Service-role client for server-owned provisioning (never expose to clients)
+export function createServiceClient() {
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+  if (!serviceKey) {
+    throw new Error('SUPABASE_SERVICE_ROLE_KEY is not configured');
+  }
+  return createClient(SUPABASE_URL, serviceKey);
+}
