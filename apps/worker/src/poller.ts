@@ -109,7 +109,7 @@ export async function startPoller(options: { once?: boolean } = {}) {
 
             if (execRes) {
               maxRuntime = Math.max(maxRuntime, execRes.timeTakenMs);
-              maxMemory = Math.max(maxMemory, 0);
+              maxMemory = Math.max(maxMemory, execRes.maxMemoryKb);
             }
 
             let finalVerdict = verdict;
@@ -144,7 +144,7 @@ export async function startPoller(options: { once?: boolean } = {}) {
               test_case_id: testCase.id,
               status: fullStatus,
               runtime_ms: execRes?.timeTakenMs || 0,
-              memory_kb: 0,
+              memory_kb: execRes?.maxMemoryKb || 0,
               output: finalMessage || execRes?.stdout || ''
             });
 
