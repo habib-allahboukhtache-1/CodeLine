@@ -52,8 +52,8 @@ export default function SettingsPage() {
 
       localStorage.setItem('codearena_default_lang', defaultLanguage);
       setMessage({ type: 'success', text: 'Settings saved successfully.' });
-    } catch (err: any) {
-      setMessage({ type: 'error', text: err.message || 'Failed to save settings.' });
+    } catch (err) {
+      setMessage({ type: 'error', text: err instanceof Error ? err.message : 'Failed to save settings.' });
     } finally {
       setSaving(false);
     }
