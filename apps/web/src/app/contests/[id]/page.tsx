@@ -5,6 +5,14 @@ import Link from 'next/link';
 import { GlobalNav, Footer, GlassBackdrop } from '../../../components/ui/Navigation';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../context/AuthContext';
+import type { Contest } from '../../../lib/types';
+
+interface ContestProblemRow {
+  letter: string;
+  problemId: string;
+  title: string;
+  status: 'solved' | 'failed' | 'unsolved';
+}
 
 function formatCountdown(targetIso: string, nowMs: number): string {
   const diff = Math.max(0, Math.floor((new Date(targetIso).getTime() - nowMs) / 1000));
@@ -17,8 +25,8 @@ function formatCountdown(targetIso: string, nowMs: number): string {
 export default function ContestDashboardPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { user } = useAuth();
-  const [contest, setContest] = useState<any>(null);
-  const [problems, setProblems] = useState<any[]>([]);
+  const [contest, setContest] = useState<Contest | null>(null);
+  const [problems, setProblems] = useState<ContestProblemRow[]>([]);
   const [participant, setParticipant] = useState<{ score: number; rank: string }>({ score: 0, rank: '—' });
   const [loading, setLoading] = useState(true);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -48,7 +56,7 @@ export default function ContestDashboardPage({ params }: { params: Promise<{ id:
         .eq('contest_id', id)
         .order('label', { ascending: true });
 
-      let userSubs: any[] = [];
+      let userSubs: { problem_id: string; status: string }[] = [];
       if (user) {
         const { data: subs } = await supabase
           .from('submissions')
@@ -57,15 +65,17 @@ export default function ContestDashboardPage({ params }: { params: Promise<{ id:
         userSubs = subs || [];
       }
 
-      const mapped = (contestProblems || []).map((cp: any) => {
+      const mapped = (contestProblems || []).map((cp): ContestProblemRow => {
         const subsForProb = userSubs.filter((s) => s.problem_id === cp.problem_id);
         const isSolved = subsForProb.some((s) => s.status === 'ACCEPTED');
         const hasFailed = !isSolved && subsForProb.some((s) => s.status !== 'QUEUED' && s.status !== 'RUNNING');
+        // The untyped client types the many-to-one embed as an array.
+        const joinedProblem = Array.isArray(cp.problems) ? cp.problems[0] : cp.problems;
 
         return {
           letter: cp.label,
           problemId: cp.problem_id,
-          title: cp.problems?.title || 'Untitled Problem',
+          title: joinedProblem?.title || 'Untitled Problem',
           status: isSolved ? 'solved' : hasFailed ? 'failed' : 'unsolved',
         };
       });
