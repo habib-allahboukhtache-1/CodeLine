@@ -1,5 +1,6 @@
 import * as dotenv from 'dotenv';
 dotenv.config({ path: '../../.env' });
+dotenv.config(); // also pick up a .env in the current working directory (no override)
 import { startPoller } from './poller';
 import { logger } from './logger';
 
