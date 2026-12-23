@@ -116,12 +116,14 @@ Open `http://localhost:3000`.
 
 ### 4. Run the Sandbox Security & Verdict Suite (21 Fixtures)
 
-Tests `AC`, `WA`, `TLE`, `MLE`, `CE`, `RE`, `64 KB` output flood, fork bomb, and network isolation across Python, C++, Java, and JavaScript without touching Supabase:
+Covers `AC`, `WA`, `TLE`, `MLE`, `CE`, `RE`, `64 KB` output flood, fork bomb, and network isolation across Python, C++, Java, and JavaScript without touching Supabase. Every fixture declares its expected verdict, and the runner exits non-zero if any of them regress:
 
 ```bash
 cd apps/worker
-npx ts-node test/standalone-runner.ts
+npm run test:judge    # ts-node test/standalone-runner.ts
 ```
+
+Worker typecheck: `npm run typecheck --workspace=apps/worker`. CI (`.github/workflows/ci.yml`) builds the worker, the API and the web app on every push and PR.
 
 ---
 
