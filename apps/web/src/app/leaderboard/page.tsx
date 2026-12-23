@@ -10,7 +10,14 @@ import { supabase } from '../../lib/supabase';
 
 export default function LeaderboardPage() {
   const { user } = useAuth();
-  const [rankings, setRankings] = useState<any[]>([]);
+  interface Ranking {
+    id: string;
+    username: string;
+    solved: number;
+    accpt: string;
+    rank: number;
+  }
+  const [rankings, setRankings] = useState<Ranking[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
