@@ -10,6 +10,7 @@ export default function AdminDashboardPage() {
   const { user, loading } = useAuth();
   const [users, setUsers] = useState<any[]>([]);
   const [contests, setContests] = useState<any[]>([]);
+  const [roleError, setRoleError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!user || user.role !== 'ADMIN') return;
@@ -60,7 +61,25 @@ export default function AdminDashboardPage() {
 
   const handleRoleChange = async (userId: string, currentRole: string) => {
     const newRole = currentRole === 'USER' ? 'ADMIN' : 'USER';
-    await supabase.from('profiles').update({ role: newRole }).eq('id', userId);
+    setRoleError(null);
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) {
+      setRoleError('Not signed in.');
+      return;
+    }
+    const resp = await fetch('/api/admin/role', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${session.access_token}`,
+      },
+      body: JSON.stringify({ userId, role: newRole }),
+    });
+    const payload = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      setRoleError(payload.error || 'Failed to change role.');
+      return;
+    }
     setUsers(users.map(u => u.id === userId ? { ...u, role: newRole } : u));
   };
 
@@ -119,6 +138,9 @@ export default function AdminDashboardPage() {
               </tbody>
             </table>
           </div>
+          {roleError && (
+            <p className="mt-2 text-sm text-stamp-red font-mono">Role change failed: {roleError}</p>
+          )}
           <button className="mt-4 text-stamp-red font-mono text-sm uppercase font-bold hover:underline">
             ADD NEW USER
           </button>
