@@ -8,6 +8,7 @@ import { TiltGlassCard } from '../components/ui/TiltGlassCard';
 import { CountUpNumber } from '../components/ui/CountUpNumber';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
+import type { Contest } from '../lib/types';
 
 const TWO_SUM_SRC = `def two_sum(nums, target):
     seen = {}
@@ -108,7 +109,7 @@ export default function LandingPage() {
   const [focusedTopic, setFocusedTopic] = useState<number>(-1);
   const [flyToStarId, setFlyToStarId] = useState<string | null>(null);
 
-  const [nextContest, setNextContest] = useState<any>(null);
+  const [nextContest, setNextContest] = useState<Contest | null>(null);
   const [topSolvers, setTopSolvers] = useState<Array<{ id: string; username: string; solved: number }>>([]);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -136,7 +137,7 @@ export default function LandingPage() {
         await Promise.all([
           supabase.from('problems').select('id, title, difficulty, tags').order('id', { ascending: true }),
           supabase.from('submissions').select('problem_id, user_id, status').eq('status', 'ACCEPTED'),
-          supabase.from('contests').select('id, title, start_time, end_time').order('start_time', { ascending: true }),
+          supabase.from('contests').select('id, title, start_time, end_time, duration_minutes').order('start_time', { ascending: true }),
           supabase.from('profiles').select('id, username'),
         ]);
 
