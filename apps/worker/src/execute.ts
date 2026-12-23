@@ -45,8 +45,6 @@ export async function executeCode(
 
   return new Promise((resolve) => {
     const startTime = Date.now();
-    let stdout = '';
-    let stderr = '';
     let timedOut = false;
     let outputExceeded = false;
     let killed = false;
@@ -96,29 +94,31 @@ export async function executeCode(
       ...langConfig.runCmd,
     ]);
 
-    proc.stdout.on('data', (data: Buffer) => {
-      if (outputExceeded) return;
-      const chunk = data.toString();
-      if (Buffer.byteLength(stdout) + Buffer.byteLength(chunk) > MAX_OUTPUT_BYTES) {
-        outputExceeded = true;
-        stdout += chunk.slice(0, Math.max(0, MAX_OUTPUT_BYTES - stdout.length));
-        killContainer();
-      } else {
-        stdout += chunk;
-      }
-    });
+    // Byte-accurate output caps: accumulate Buffers and count real bytes so a
+    // stream of multi-byte characters cannot exceed the 64 KB limit.
+    const stdoutChunks: Buffer[] = [];
+    const stderrChunks: Buffer[] = [];
+    let stdoutBytes = 0;
+    let stderrBytes = 0;
 
-    proc.stderr.on('data', (data: Buffer) => {
+    const collect = (isStdout: boolean) => (data: Buffer) => {
       if (outputExceeded) return;
-      const chunk = data.toString();
-      if (Buffer.byteLength(stderr) + Buffer.byteLength(chunk) > MAX_OUTPUT_BYTES) {
+      const used = isStdout ? stdoutBytes : stderrBytes;
+      const remaining = MAX_OUTPUT_BYTES - used;
+      if (data.length > remaining) {
+        const slice = data.subarray(0, Math.max(0, remaining));
+        if (isStdout) { stdoutChunks.push(slice); stdoutBytes += slice.length; }
+        else { stderrChunks.push(slice); stderrBytes += slice.length; }
         outputExceeded = true;
-        stderr += chunk.slice(0, Math.max(0, MAX_OUTPUT_BYTES - stderr.length));
         killContainer();
-      } else {
-        stderr += chunk;
+        return;
       }
-    });
+      if (isStdout) { stdoutChunks.push(data); stdoutBytes += data.length; }
+      else { stderrChunks.push(data); stderrBytes += data.length; }
+    };
+
+    proc.stdout.on('data', collect(true));
+    proc.stderr.on('data', collect(false));
 
     let timeoutHandle: NodeJS.Timeout;
 
@@ -127,6 +127,8 @@ export async function executeCode(
       clearInterval(memoryTimer);
       const endTime = Date.now();
       const sanitize = (str: string) => str.replace(/\/sandbox\//g, '');
+      const stdout = Buffer.concat(stdoutChunks).toString();
+      const stderr = Buffer.concat(stderrChunks).toString();
 
       // Ensure container is cleaned up
       spawn('docker', ['rm', '-f', containerName]);
