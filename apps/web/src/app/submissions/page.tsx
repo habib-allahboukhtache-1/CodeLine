@@ -66,7 +66,15 @@ export default function MySubmissionsPage() {
       }
 
       const { data } = await query;
-      if (data) setSubmissions(data);
+      if (data) {
+        // The embed cardinality is unknown to the untyped client: normalize to one row.
+        setSubmissions(
+          data.map((row) => ({
+            ...row,
+            problems: Array.isArray(row.problems) ? row.problems[0] ?? null : row.problems,
+          }))
+        );
+      }
       setLoading(false);
     }
 
