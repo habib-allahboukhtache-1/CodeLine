@@ -20,6 +20,14 @@ export async function startPoller(options: { once?: boolean } = {}) {
   const { once = false } = options;
   logger.info('Judge Worker started and polling Supabase for queued submissions...', { once });
 
+  // Recover submissions abandoned by an earlier worker (crash or Actions timeout)
+  const { data: requeued, error: requeueError } = await supabase.rpc('requeue_stale_submissions');
+  if (requeueError) {
+    logger.warn('Could not requeue stale submissions', { error: requeueError.message });
+  } else if (requeued) {
+    logger.info('Requeued stale RUNNING submissions', { count: requeued });
+  }
+
   while (true) {
     try {
       // 1. Claim a queued submission via RPC
