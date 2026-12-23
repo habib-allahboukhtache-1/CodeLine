@@ -10,6 +10,25 @@ export interface ExecutionResult {
   exitCode: number | null;
   timeTakenMs: number;
   timedOut: boolean;
+  /** Best-effort peak memory in KB; 0 when the run was too short to sample. */
+  maxMemoryKb: number;
+}
+
+const MEMORY_SAMPLE_INTERVAL_MS = 500;
+
+/** Parse docker stats "12.34MiB / 256MiB" into KB. Returns 0 on anything unexpected. */
+export function parseMemUsageToKb(raw: string): number {
+  const used = raw.split('/')[0].trim();
+  const match = used.match(/^([\d.]+)\s*([KMGT]i?B)$/i);
+  if (!match) return 0;
+  const value = parseFloat(match[1]);
+  const unit = match[2].toUpperCase();
+  const multiplier = unit.startsWith('T') ? 1024 * 1024 * 1024
+    : unit.startsWith('G') ? 1024 * 1024
+    : unit.startsWith('M') ? 1024
+    : unit.startsWith('K') ? 1
+    : 1 / 1024; // bytes
+  return Math.round(value * multiplier);
 }
 
 export async function executeCode(
@@ -31,12 +50,32 @@ export async function executeCode(
     let timedOut = false;
     let outputExceeded = false;
     let killed = false;
+    let maxMemoryKb = 0;
+    let samplingMemory = false;
 
     const killContainer = () => {
       if (killed) return;
       killed = true;
       spawn('docker', ['kill', containerName]);
     };
+
+    // Best-effort peak memory sampling. docker stats is the only portable way
+    // to observe a container's memory from outside; short runs may never be
+    // sampled, in which case maxMemoryKb stays 0 (honest "not measured").
+    const sampleMemory = () => {
+      if (killed || samplingMemory) return;
+      samplingMemory = true;
+      const stats = spawn('docker', ['stats', '--no-stream', '--format', '{{.MemUsage}}', containerName]);
+      let out = '';
+      stats.stdout.on('data', (data: Buffer) => { out += data.toString(); });
+      stats.on('close', () => {
+        samplingMemory = false;
+        const kb = parseMemUsageToKb(out.trim());
+        if (kb > maxMemoryKb) maxMemoryKb = kb;
+      });
+      stats.on('error', () => { samplingMemory = false; });
+    };
+    const memoryTimer = setInterval(sampleMemory, MEMORY_SAMPLE_INTERVAL_MS);
 
     const proc = spawn('docker', [
       'run',
@@ -85,6 +124,7 @@ export async function executeCode(
 
     proc.on('close', (code) => {
       clearTimeout(timeoutHandle);
+      clearInterval(memoryTimer);
       const endTime = Date.now();
       const sanitize = (str: string) => str.replace(/\/sandbox\//g, '');
 
@@ -98,6 +138,7 @@ export async function executeCode(
           exitCode: 1,
           timeTakenMs: endTime - startTime,
           timedOut: false,
+          maxMemoryKb,
         });
         return;
       }
@@ -108,6 +149,7 @@ export async function executeCode(
         exitCode: code,
         timeTakenMs: endTime - startTime,
         timedOut,
+        maxMemoryKb,
       });
     });
 
