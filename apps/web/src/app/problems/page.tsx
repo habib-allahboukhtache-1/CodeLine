@@ -7,6 +7,13 @@ import { GlobalNav, Footer, GlassBackdrop } from '../../components/ui/Navigation
 import { DifficultyTag } from '../../components/ui/DifficultyTag';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
+import type { Problem } from '../../lib/types';
+
+interface ProblemListItem extends Problem {
+  diffLabel: 'Easy' | 'Medium' | 'Hard';
+  solved: boolean;
+  accpt: string;
+}
 
 const PAGE_SIZE = 10;
 const DIFFICULTY_OPTIONS = ['All', 'Easy', 'Medium', 'Hard'] as const;
@@ -15,7 +22,7 @@ const STATUS_OPTIONS = ['All', 'Solved', 'Unsolved'] as const;
 export default function ProblemSetPage() {
   const { user } = useAuth();
   const router = useRouter();
-  const [problems, setProblems] = useState<any[]>([]);
+  const [problems, setProblems] = useState<ProblemListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [difficultyFilter, setDifficultyFilter] = useState<typeof DIFFICULTY_OPTIONS[number]>('All');
