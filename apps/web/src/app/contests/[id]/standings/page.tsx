@@ -5,12 +5,22 @@ import Link from 'next/link';
 import { GlobalNav, Footer, GlassBackdrop } from '../../../../components/ui/Navigation';
 import { supabase } from '../../../../lib/supabase';
 import { useAuth } from '../../../../context/AuthContext';
+import type { Contest } from '../../../../lib/types';
+
+interface StandingRow {
+  rank: number;
+  userId: string;
+  username: string;
+  score: number;
+  penalty: number;
+  highlighted: boolean;
+}
 
 export default function ContestStandingsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { user } = useAuth();
-  const [contest, setContest] = useState<any>(null);
-  const [standings, setStandings] = useState<any[]>([]);
+  const [contest, setContest] = useState<Contest | null>(null);
+  const [standings, setStandings] = useState<StandingRow[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -28,14 +38,18 @@ export default function ContestStandingsPage({ params }: { params: Promise<{ id:
       if (contestData) setContest(contestData);
       if (participants) {
         setStandings(
-          participants.map((p: any, idx: number) => ({
-            rank: idx + 1,
-            userId: p.user_id,
-            username: p.profiles?.username || 'Anonymous',
-            score: p.score ?? 0,
-            penalty: p.penalty ?? 0,
-            highlighted: user ? p.user_id === user.id : false,
-          }))
+          participants.map((p, idx): StandingRow => {
+            // The untyped client types the many-to-one embed as an array.
+            const joinedProfile = Array.isArray(p.profiles) ? p.profiles[0] : p.profiles;
+            return {
+              rank: idx + 1,
+              userId: p.user_id,
+              username: joinedProfile?.username || 'Anonymous',
+              score: p.score ?? 0,
+              penalty: p.penalty ?? 0,
+              highlighted: user ? p.user_id === user.id : false,
+            };
+          })
         );
       }
       setLoading(false);
