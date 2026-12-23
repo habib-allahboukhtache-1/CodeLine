@@ -5,8 +5,12 @@ const ipRequests = new Map<string, { count: number; resetAt: number }>();
 
 function isRateLimited(ip: string): boolean {
   const now = Date.now();
+  // Prune expired entries so the map cannot grow without bound.
+  for (const [key, entry] of ipRequests) {
+    if (now > entry.resetAt) ipRequests.delete(key);
+  }
   const entry = ipRequests.get(ip);
-  if (!entry || now > entry.resetAt) {
+  if (!entry) {
     ipRequests.set(ip, { count: 1, resetAt: now + 60_000 });
     return false;
   }
@@ -58,11 +62,16 @@ export async function POST(request: Request) {
     });
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 400 });
+      // Never surface raw Postgres errors to the client.
+      const message = error.code === '23505' ? 'Username is already taken' : 'Could not create profile';
+      return NextResponse.json({ error: message }, { status: 400 });
     }
 
     return NextResponse.json({ success: true });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : String(err) },
+      { status: 500 }
+    );
   }
 }
