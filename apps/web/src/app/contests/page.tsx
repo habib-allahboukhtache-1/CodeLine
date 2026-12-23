@@ -4,6 +4,11 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { GlobalNav, Footer, GlassBackdrop } from '../../components/ui/Navigation';
 import { supabase } from '../../lib/supabase';
+import type { Contest } from '../../lib/types';
+
+interface ContestWithProblems extends Contest {
+  contest_problems: { problem_id: string }[];
+}
 
 function formatCountdown(targetIso: string, nowMs: number): string {
   const diff = Math.max(0, Math.floor((new Date(targetIso).getTime() - nowMs) / 1000));
@@ -14,7 +19,7 @@ function formatCountdown(targetIso: string, nowMs: number): string {
 }
 
 export default function ContestsPage() {
-  const [contests, setContests] = useState<any[]>([]);
+  const [contests, setContests] = useState<ContestWithProblems[]>([]);
   const [loading, setLoading] = useState(true);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
