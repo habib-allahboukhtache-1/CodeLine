@@ -8,6 +8,7 @@ import { FormattedText } from '../../../components/ui/FormattedText';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../context/AuthContext';
 import { useRouter } from 'next/navigation';
+import type { Problem, TestCase } from '../../../lib/types';
 
 const DEFAULT_SNIPPETS: Record<string, string> = {
   python: '# Write your Python 3 solution here\n',
@@ -21,8 +22,8 @@ export default function ProblemSolvePage({ params }: { params: Promise<{ id: str
   const { user } = useAuth();
   const router = useRouter();
 
-  const [problem, setProblem] = useState<any>(null);
-  const [samples, setSamples] = useState<any[]>([]);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const [samples, setSamples] = useState<TestCase[]>([]);
   const [language, setLanguage] = useState('python');
   const [code, setCode] = useState(DEFAULT_SNIPPETS['python']);
   const [isRunning, setIsRunning] = useState(false);
@@ -159,8 +160,8 @@ export default function ProblemSolvePage({ params }: { params: Promise<{ id: str
           }
         )
         .subscribe();
-    } catch (err: any) {
-      alert(err.message);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Something went wrong.');
       setIsRunning(false);
       setJudgeStatus('IDLE');
     }
