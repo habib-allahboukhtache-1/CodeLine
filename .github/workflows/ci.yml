@@ -20,6 +20,7 @@ jobs:
       - run: npm ci
       - run: npm run build --workspace=apps/worker
       - run: npm run typecheck --workspace=apps/worker
+      - run: npm run test:unit --workspace=apps/worker
 
   api:
     name: API (build)
