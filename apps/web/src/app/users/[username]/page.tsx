@@ -1,14 +1,14 @@
 "use client";
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, use } from 'react';
 import { GlobalNav } from '../../../components/ui/Navigation';
 import { StatScoreboard } from '../../../components/ui/StatScoreboard';
 import { ActivityHeatmap } from '../../../components/ui/ActivityHeatmap';
 import { VerdictStamp } from '../../../components/ui/VerdictStamp';
 import { supabase } from '../../../lib/supabase';
 
-export default function PublicProfilePage({ params }: { params: { username: string } }) {
-  const usernameParam = params.username;
+export default function PublicProfilePage({ params }: { params: Promise<{ username: string }> }) {
+  const { username: usernameParam } = use(params);
   
   const [profile, setProfile] = useState<any>(null);
   const [stats, setStats] = useState({
