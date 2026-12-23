@@ -8,7 +8,13 @@ import submissionsRoutes from './routes/submissions';
 const app = express();
 const port = process.env.PORT || 3001;
 
-app.use(cors());
+// Restrict CORS to known frontends; configure CORS_ORIGIN (comma separated) in production.
+const allowedOrigins = (process.env.CORS_ORIGIN ?? 'http://localhost:3000,http://localhost:5173')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+app.use(cors({ origin: allowedOrigins }));
 app.use(express.json());
 
 // Routes
