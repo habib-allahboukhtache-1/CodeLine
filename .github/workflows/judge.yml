@@ -5,6 +5,9 @@ on:
     types: [judge_submission]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: codeline-judge-queue
   cancel-in-progress: false
@@ -30,10 +33,9 @@ jobs:
           docker build -t codearena-javascript -f apps/worker/sandboxes/javascript.Dockerfile apps/worker/sandboxes
 
       - name: Install and build worker
-        working-directory: apps/worker
         run: |
-          npm install
-          npm run build
+          npm ci
+          npm run build --workspace=apps/worker
 
       - name: Drain queued submissions
         working-directory: apps/worker
