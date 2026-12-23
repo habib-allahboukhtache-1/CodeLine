@@ -4,13 +4,25 @@ import React, { useEffect, useState, use } from 'react';
 import { GlobalNav } from '../../../components/ui/Navigation';
 import { StatScoreboard } from '../../../components/ui/StatScoreboard';
 import { ActivityHeatmap } from '../../../components/ui/ActivityHeatmap';
-import { VerdictStamp } from '../../../components/ui/VerdictStamp';
+import { VerdictStamp, type VerdictType } from '../../../components/ui/VerdictStamp';
 import { supabase } from '../../../lib/supabase';
+import type { Profile } from '../../../lib/types';
+
+interface RecentSubmission {
+  id: string;
+  status: string;
+  language: string;
+  created_at: string;
+  runtime_ms: number | null;
+  memory_kb: number | null;
+  problem_id: string;
+  problems?: { title: string; difficulty: string } | null;
+}
 
 export default function PublicProfilePage({ params }: { params: Promise<{ username: string }> }) {
   const { username: usernameParam } = use(params);
   
-  const [profile, setProfile] = useState<any>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
   const [stats, setStats] = useState({
     solved: 0,
     acceptanceRate: '0%',
@@ -22,7 +34,7 @@ export default function PublicProfilePage({ params }: { params: Promise<{ userna
     hard: { solved: 0, accepted: 0 }
   });
   const [heatmapData, setHeatmapData] = useState<number[]>([]);
-  const [recentSubmissions, setRecentSubmissions] = useState<any[]>([]);
+  const [recentSubmissions, setRecentSubmissions] = useState<RecentSubmission[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -47,6 +59,10 @@ export default function PublicProfilePage({ params }: { params: Promise<{ userna
         .order('created_at', { ascending: false });
 
       if (submissions) {
+        // The untyped client types the many-to-one embed as an array.
+        const joinedProblem = (s: { problems?: { title: string; difficulty: string }[] | { title: string; difficulty: string } | null }) =>
+          (Array.isArray(s.problems) ? s.problems[0] ?? null : s.problems);
+
         // Calculate Top Stats
         const acceptedSubmissions = submissions.filter(s => s.status === 'ACCEPTED');
         const uniqueSolved = new Set(acceptedSubmissions.map(s => s.problem_id)).size;
@@ -60,7 +76,7 @@ export default function PublicProfilePage({ params }: { params: Promise<{ userna
 
         // Calculate Difficulty Stats
         const getDiffStats = (diff: string) => {
-          const allDiff = submissions.filter(s => (s.problems as any)?.difficulty === diff);
+          const allDiff = submissions.filter(s => joinedProblem(s)?.difficulty === diff);
           const accDiff = allDiff.filter(s => s.status === 'ACCEPTED');
           return {
             solved: new Set(accDiff.map(s => s.problem_id)).size,
@@ -75,13 +91,15 @@ export default function PublicProfilePage({ params }: { params: Promise<{ userna
         });
 
         // Recent submissions (top 10)
-        setRecentSubmissions(submissions.slice(0, 10));
+        setRecentSubmissions(submissions.slice(0, 10).map(s => ({ ...s, problems: joinedProblem(s) })));
 
-        // Heatmap
+        // Heatmap over the last 52 weeks, from real submission dates.
         const days = Array.from({ length: 52 * 7 }, () => 0);
+        const now = Date.now();
         submissions.forEach(sub => {
-          const randomDay = Math.floor(Math.random() * days.length);
-          if (days[randomDay] < 4) days[randomDay]++;
+          const daysAgo = Math.floor((now - new Date(sub.created_at).getTime()) / 86_400_000);
+          const idx = days.length - 1 - daysAgo;
+          if (idx >= 0 && idx < days.length && days[idx] < 4) days[idx]++;
         });
         setHeatmapData(days);
       }
@@ -200,7 +218,8 @@ export default function PublicProfilePage({ params }: { params: Promise<{ userna
               </thead>
               <tbody className="divide-y divide-ink-black">
                 {recentSubmissions.map((sub, idx) => {
-                  const verdict = (sub.status === 'QUEUED' || sub.status === 'RUNNING') ? 'PENDING' : sub.status;
+                  // submissions.status is the DB enum; the stamp understands the same names.
+                  const verdict: VerdictType = (sub.status === 'QUEUED' || sub.status === 'RUNNING') ? 'PENDING' : (sub.status as VerdictType);
                   return (
                     <tr key={idx} className="hover:bg-grid/30 transition-colors">
                       <td className="p-4 border-r border-ink-black text-center">
