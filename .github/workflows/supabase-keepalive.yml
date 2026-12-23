@@ -6,6 +6,9 @@ on:
     - cron: '0 12 */3 * *'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   ping:
     runs-on: ubuntu-latest
@@ -13,17 +16,20 @@ jobs:
       - name: Ping Supabase REST API
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
-          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
-            echo "Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY secret"
+          # Prefer the anon key; a public read is enough to keep the project warm.
+          key="${SUPABASE_ANON_KEY:-$SUPABASE_SERVICE_ROLE_KEY}"
+          if [ -z "$SUPABASE_URL" ] || [ -z "$key" ]; then
+            echo "Missing SUPABASE_URL or SUPABASE_ANON_KEY/SUPABASE_SERVICE_ROLE_KEY secret"
             exit 1
           fi
 
           status=$(curl -s -o /dev/null -w "%{http_code}" \
             "${SUPABASE_URL}/rest/v1/problems?select=id&limit=1" \
-            -H "apikey: ${SUPABASE_SERVICE_ROLE_KEY}" \
-            -H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}")
+            -H "apikey: ${key}" \
+            -H "Authorization: Bearer ${key}")
 
           echo "Supabase ping HTTP status: $status"
           if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
