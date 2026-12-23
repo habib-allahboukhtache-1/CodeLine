@@ -1,6 +1,6 @@
 import React from 'react';
 
-type VerdictType =
+export type VerdictType =
   | 'ACCEPTED'
   | 'COMPLETED'
   | 'WRONG_ANSWER'
