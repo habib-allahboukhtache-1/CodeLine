@@ -66,8 +66,8 @@ export default function RegisterPage() {
       }
 
       router.push('/dashboard');
-    } catch (err: any) {
-      setError(err.message || 'Could not create account.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not create account.');
     } finally {
       setSubmitting(false);
     }
