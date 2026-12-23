@@ -4,9 +4,11 @@ import { Resend } from "npm:resend@1.1.0"
 const resend = new Resend(Deno.env.get("RESEND_API_KEY"));
 
 async function sendEmail(to: string, subject: string, html: string) {
+  // Resend's test address (onboarding@resend.dev) only delivers to the account
+  // owner. Set RESEND_FROM_EMAIL to a verified-domain sender in production.
+  const from = Deno.env.get("RESEND_FROM_EMAIL") || "CodeArena <onboarding@resend.dev>";
   return await resend.emails.send({
-    // Without a verified domain, Resend requires you to use their testing address
-    from: "CodeArena <onboarding@resend.dev>",
+    from,
     to: [to],
     subject,
     html,
@@ -80,7 +82,8 @@ serve(async (req) => {
     return new Response("OK", { status: 200 });
   } catch (error) {
     console.error("Error sending email:", error);
-    return new Response(JSON.stringify({ error: error.message }), {
+    const message = error instanceof Error ? error.message : String(error);
+    return new Response(JSON.stringify({ error: message }), {
       status: 500,
       headers: { "Content-Type": "application/json" },
     });
