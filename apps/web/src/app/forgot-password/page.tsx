@@ -24,10 +24,10 @@ export default function ForgotPasswordPage() {
         type: 'success',
         text: 'Password reset link sent. Check your inbox.',
       });
-    } catch (err: any) {
+    } catch (err) {
       setStatus({
         type: 'error',
-        text: err.message || 'Could not send reset email.',
+        text: err instanceof Error ? err.message : 'Could not send reset email.',
       });
     } finally {
       setSubmitting(false);
