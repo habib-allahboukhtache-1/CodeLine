@@ -5,11 +5,28 @@ import Link from 'next/link';
 import { TornEdge } from '../../components/ui/TornEdge';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
+import type { Role } from '../../lib/types';
+
+interface AdminUser {
+  id: string;
+  rank: number;
+  username: string;
+  solved: number;
+  role: Role;
+}
+
+interface AdminContest {
+  id: string;
+  title: string;
+  problems: number;
+  duration: string;
+  status: string;
+}
 
 export default function AdminDashboardPage() {
   const { user, loading } = useAuth();
-  const [users, setUsers] = useState<any[]>([]);
-  const [contests, setContests] = useState<any[]>([]);
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [contests, setContests] = useState<AdminContest[]>([]);
   const [roleError, setRoleError] = useState<string | null>(null);
 
   useEffect(() => {
