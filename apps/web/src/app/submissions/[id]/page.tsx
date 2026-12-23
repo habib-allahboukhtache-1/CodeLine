@@ -4,11 +4,16 @@ import React, { useEffect, useState, use } from 'react';
 import Link from 'next/link';
 import { GlobalNav, Footer, GlassBackdrop } from '../../../components/ui/Navigation';
 import { supabase } from '../../../lib/supabase';
+import type { Submission, SubmissionResult } from '../../../lib/types';
+
+type SubmissionDetail = Omit<Submission, 'problems'> & {
+  problems?: { id: string; title: string } | null;
+};
 
 export default function SubmissionResultPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const [submission, setSubmission] = useState<any>(null);
-  const [results, setResults] = useState<any[]>([]);
+  const [submission, setSubmission] = useState<SubmissionDetail | null>(null);
+  const [results, setResults] = useState<SubmissionResult[]>([]);
 
   useEffect(() => {
     async function loadData() {
@@ -16,7 +21,13 @@ export default function SubmissionResultPage({ params }: { params: Promise<{ id:
         supabase.from('submissions').select('*, problems(id, title)').eq('id', id).single(),
         supabase.from('submission_results').select('*, test_cases(*)').eq('submission_id', id),
       ]);
-      if (sub) setSubmission(sub);
+      if (sub) {
+        // The untyped client types the many-to-one embed as an array.
+        setSubmission({
+          ...sub,
+          problems: Array.isArray(sub.problems) ? sub.problems[0] ?? null : sub.problems,
+        });
+      }
       if (res) setResults(res);
     }
     loadData();
@@ -32,7 +43,7 @@ export default function SubmissionResultPage({ params }: { params: Promise<{ id:
           filter: `id=eq.${id}`,
         },
         (payload) => {
-          setSubmission((prev: any) => ({ ...(prev || {}), ...payload.new }));
+          setSubmission((prev) => ({ ...(prev || {}), ...(payload.new as Partial<SubmissionDetail>) }) as SubmissionDetail);
           if (payload.new.status !== 'QUEUED' && payload.new.status !== 'RUNNING') {
             loadData();
           }
