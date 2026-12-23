@@ -4,6 +4,10 @@ import { authenticate, AuthRequest } from '../middleware/auth';
 
 const router = Router();
 
+// Must match the sandbox images the worker knows (apps/worker/src/config.ts).
+const ALLOWED_LANGUAGES = new Set(['python', 'cpp', 'java', 'javascript']);
+const MAX_SOURCE_BYTES = 100000; // matches the RLS insert policy
+
 router.post('/', authenticate, async (req: AuthRequest, res) => {
   try {
     const { problem_id, language, source_code } = req.body;
@@ -11,6 +15,16 @@ router.post('/', authenticate, async (req: AuthRequest, res) => {
 
     if (!problem_id || !language || !source_code) {
       return res.status(400).json({ error: 'Missing required fields' });
+    }
+
+    if (!ALLOWED_LANGUAGES.has(language)) {
+      return res.status(400).json({
+        error: `Unsupported language. Allowed: ${[...ALLOWED_LANGUAGES].join(', ')}`,
+      });
+    }
+
+    if (Buffer.byteLength(source_code) > MAX_SOURCE_BYTES) {
+      return res.status(400).json({ error: 'Source code exceeds 100 KB' });
     }
 
     // Create a Supabase client scoped to the requesting user's session
