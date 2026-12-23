@@ -81,7 +81,9 @@ export default function DashboardPage() {
         const acceptedByDiff = { easy: 0, medium: 0, hard: 0 };
 
         for (const s of acceptedSubs) {
-          const rawDiff = String((s.problems as any)?.difficulty || '').toLowerCase();
+          // The untyped client types the many-to-one embed as an array.
+          const joinedProblem = Array.isArray(s.problems) ? s.problems[0] : s.problems;
+          const rawDiff = String(joinedProblem?.difficulty || '').toLowerCase();
           if (rawDiff === 'easy' || rawDiff === 'medium' || rawDiff === 'hard') {
             const diffKey: 'easy' | 'medium' | 'hard' = rawDiff;
             solvedByDiff[diffKey].add(s.problem_id);
