@@ -58,15 +58,19 @@ export function UniverseCanvas({
     onFlyComplete,
     router,
   });
-  propsRef.current = {
-    stars,
-    selectedId,
-    focusedTopic,
-    lightMode,
-    onSelectStar,
-    onFlyComplete,
-    router,
-  };
+  // Sync after render instead of writing the ref during render (React forbids
+  // accessing refs while rendering).
+  useEffect(() => {
+    propsRef.current = {
+      stars,
+      selectedId,
+      focusedTopic,
+      lightMode,
+      onSelectStar,
+      onFlyComplete,
+      router,
+    };
+  });
 
   const cameraRef = useRef({
     ry: 0,
