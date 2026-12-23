@@ -1,10 +1,33 @@
 import { Router } from 'express';
-import { supabase, createScopedClient } from '../supabase';
+import { supabase, createScopedClient, createServiceClient } from '../supabase';
 import { authenticate, AuthRequest } from '../middleware/auth';
 
 const router = Router();
 
-router.post('/register', async (req, res) => {
+// Simple in-memory brute-force guard for auth endpoints.
+const authAttempts = new Map<string, { count: number; resetAt: number }>();
+const AUTH_WINDOW_MS = 60_000;
+const AUTH_MAX_ATTEMPTS = 10;
+
+function authRateLimit(req: any, res: any, next: any) {
+  const ip = req.ip || 'unknown';
+  const now = Date.now();
+  for (const [key, entry] of authAttempts) {
+    if (now > entry.resetAt) authAttempts.delete(key);
+  }
+  const entry = authAttempts.get(ip);
+  if (!entry) {
+    authAttempts.set(ip, { count: 1, resetAt: now + AUTH_WINDOW_MS });
+    return next();
+  }
+  entry.count += 1;
+  if (entry.count > AUTH_MAX_ATTEMPTS) {
+    return res.status(429).json({ error: 'Too many attempts, try again in a minute' });
+  }
+  next();
+}
+
+router.post('/register', authRateLimit, async (req, res) => {
   try {
     const { username, email, password } = req.body;
 
@@ -37,27 +60,35 @@ router.post('/register', async (req, res) => {
     // Wait, no, RLS allows `INSERT WITH CHECK (auth.uid() = id)`. So if we use their session, we can do it!
     // But since signUp just returned the session:
     const session = authData.session;
-    let token = '';
+    const token = session?.access_token || '';
+
+    // Create the profile row for the new user. With an active session RLS
+    // allows it; when email confirmation is enabled there is no session yet,
+    // so fall back to the service role.
+    const profilePayload = { id: authData.user.id, username, role: 'USER' as const };
+    let profileError: { message: string } | null = null;
 
     if (session) {
-      token = session.access_token;
-      const userClient = createScopedClient(`Bearer ${token}`);
-      const { error: profileError } = await userClient.from('profiles').insert({
-        id: authData.user.id,
-        username,
-        role: 'USER'
-      });
-
-      if (profileError) {
-        console.error('Failed to create profile:', profileError);
-        // We'll let it slide or rollback, but for now just log it.
-        // Usually, it's better to put `username` in `user_metadata` during signUp
-        // and have an auth.users trigger create the profile. 
-        // But the prompt said trigger on `profiles` insert.
-      }
+      const { error } = await createScopedClient(`Bearer ${token}`)
+        .from('profiles')
+        .insert(profilePayload);
+      profileError = error;
     } else {
-      // If email confirmation is required, session is null.
-      // For this prototype, we'll assume email confirmation is off and we get a session.
+      try {
+        const { error } = await createServiceClient()
+          .from('profiles')
+          .insert(profilePayload);
+        profileError = error;
+      } catch {
+        return res.status(500).json({
+          error: 'Account created, but profile provisioning needs SUPABASE_SERVICE_ROLE_KEY when email confirmation is enabled',
+        });
+      }
+    }
+
+    if (profileError) {
+      console.error('Failed to create profile:', profileError);
+      return res.status(500).json({ error: 'Account created but profile setup failed; please contact support' });
     }
 
     res.status(201).json({ 
@@ -70,7 +101,7 @@ router.post('/register', async (req, res) => {
   }
 });
 
-router.post('/login', async (req, res) => {
+router.post('/login', authRateLimit, async (req, res) => {
   try {
     const { email, password } = req.body;
 
