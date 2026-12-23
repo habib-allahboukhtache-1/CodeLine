@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '../lib/supabase';
 
@@ -23,13 +23,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
+  const requestSeq = useRef(0);
 
   useEffect(() => {
     let mounted = true;
 
-    async function fetchProfile(sessionUser: any) {
+    async function fetchProfile(sessionUser: { id: string; email?: string } | null) {
+      const seq = ++requestSeq.current;
+      // A newer request started while this one was in flight: drop the result.
+      const isStale = () => !mounted || seq !== requestSeq.current;
+
       if (!sessionUser) {
-        if (mounted) {
+        if (!isStale()) {
           setUser(null);
           setLoading(false);
         }
@@ -42,11 +47,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         .eq('id', sessionUser.id)
         .single();
 
-      if (mounted) {
+      if (!isStale()) {
         if (data && !error) {
           setUser({
             id: sessionUser.id,
-            email: sessionUser.email,
+            email: sessionUser.email ?? '',
             username: data.username,
             role: data.role,
           });
@@ -58,14 +63,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     supabase.auth.getSession().then(({ data: { session } }) => {
-      fetchProfile(session?.user);
+      fetchProfile(session?.user ?? null);
     });
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
       setLoading(true);
-      fetchProfile(session?.user);
+      fetchProfile(session?.user ?? null);
     });
 
     return () => {
