@@ -28,8 +28,8 @@ export default function LoginPage() {
       if (authError) throw authError;
 
       router.push('/dashboard');
-    } catch (err: any) {
-      setError(err.message || 'Invalid email or password.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Invalid email or password.');
     } finally {
       setSubmitting(false);
     }
