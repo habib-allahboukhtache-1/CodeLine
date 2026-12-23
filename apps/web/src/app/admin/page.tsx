@@ -21,6 +21,7 @@ interface AdminContest {
   problems: number;
   duration: string;
   status: string;
+  liveTime?: string;
 }
 
 export default function AdminDashboardPage() {
