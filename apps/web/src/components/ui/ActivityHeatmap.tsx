@@ -7,10 +7,11 @@ interface ActivityHeatmapProps {
 }
 
 export function ActivityHeatmap({ title = "ACTIVITY HEATMAP", subtitle = "12 MONTHS OF COMPETITION", data }: ActivityHeatmapProps) {
-  // Use provided data or generate mock data for 52 weeks * 7 days
-  const days = data || Array.from({ length: 52 * 7 }, (_, i) => {
-    // Generate a distribution heavily favoring lower numbers, typical for a heatmap
-    const r = Math.random();
+  // Use provided data or generate mock data for 52 weeks * 7 days.
+  // The mock is a deterministic hash of the day index: calling Math.random()
+  // during render would repaint the whole heatmap on every re-render.
+  const days = data || [...Array(52 * 7).keys()].map((i) => {
+    const r = Math.abs(Math.sin(i * 127.1 + 311.7)) % 1;
     if (r < 0.5) return 0;
     if (r < 0.7) return 1;
     if (r < 0.85) return 2;
