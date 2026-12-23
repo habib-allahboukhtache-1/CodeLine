@@ -5,6 +5,7 @@
     "start": "node dist/index.js",
     "build": "tsc",
     "typecheck": "tsc --noEmit",
+    "test:unit": "node --require ts-node/register --test test/unit.test.ts",
     "test:judge": "ts-node test/standalone-runner.ts"
   },
   "devDependencies": {
